@@ -100,7 +100,7 @@ func main() {
 	defer stop()
 
 	producer, err := messaging.NewKafkaProducer(
-		[]string{"localhost:9092"},
+		[]string{cfg.KAFKA_BROKERS},
 	)
 	if err != nil {
 		log.Fatalf("failed to create kafka producer: %v", err)

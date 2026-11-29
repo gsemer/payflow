@@ -42,7 +42,7 @@ func main() {
 
 	client, err := kgo.NewClient(
 		// Redpanda exposes the Kafka protocol on port 9092.
-		kgo.SeedBrokers("localhost:9092"),
+		kgo.SeedBrokers(cfg.KAFKA_BROKERS),
 
 		// Consumers using the same group share the work.
 		// Kafka assigns partitions among the group members.
@@ -61,6 +61,11 @@ func main() {
 
 	for {
 		fetches := client.PollFetches(ctx)
+
+		if ctx.Err() != nil {
+			slog.Info("consumer shutdown requested")
+			return
+		}
 
 		// PollFetches returns when records are available,
 		// when an error occurs, or when the context is cancelled.

@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Go build artifacts
+*.exe
+*.test
+*.out
+/bin/
+
+# IDE
+.idea/
+.vscode/
+
+# Coverage
+coverage.out
+coverage.html
