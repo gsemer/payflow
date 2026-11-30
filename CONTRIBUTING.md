@@ -2,31 +2,72 @@
 
 Thanks for your interest in contributing to PayFlow!
 
-PayFlow is an open-source project exploring payment processing, Go backend engineering, and distributed systems. Contributions of all sizes are welcome — from bug fixes and tests to architecture discussions and documentation improvements.
+PayFlow is an open-source project exploring payment processing, Go backend engineering, and distributed systems.
 
-## Getting started
+Contributions of all sizes are welcome — whether you're interested in writing code, improving tests, discussing architecture, or enhancing documentation.
+
+## Areas Where You Can Contribute
+
+Here are some areas where we'd love community involvement.
+
+### 1. Payment Processing
+- Improve payment validation and error handling.
+- Explore payment state transitions.
+- Add test scenarios for duplicate and concurrent requests.
+- Discuss payment lifecycle design.
+
+### 2. Event-Driven Architecture
+- Improve transactional outbox processing.
+- Explore retry and failure-handling strategies.
+- Improve consumer reliability.
+- Investigate duplicate event handling and recovery.
+
+### 3. Go Backend Engineering
+- Improve code quality and maintainability.
+- Explore concurrency patterns.
+- Review service and repository design.
+- Suggest improvements to application architecture.
+
+### 4. Testing and Performance
+- Expand unit and integration tests.
+- Add concurrency test scenarios.
+- Improve k6 load-testing coverage.
+- Identify performance bottlenecks.
+
+### 5. Observability and Infrastructure
+- Improve Prometheus metrics.
+- Explore logging and tracing.
+- Improve Docker and Kubernetes configurations.
+- Discuss scaling and reliability strategies.
+
+### 6. Documentation
+- Improve setup instructions.
+- Add architecture explanations and diagrams.
+- Document API usage and examples.
+- Share technical findings and design decisions.
+
+These are suggested contribution areas, not a list of confirmed outstanding bugs. Check existing GitHub issues before starting work.
+
+## Getting Started
 
 1. Fork the repository.
 2. Clone your fork locally.
 3. Follow the setup instructions in [README.md](README.md).
-4. Create a branch for your change.
+4. Create a branch for your changes.
 
 ```bash
 git checkout -b feature/your-change
 ```
 
-## Making changes
-
-A few guidelines to help keep the project maintainable:
+## Making Changes
 
 - Keep changes focused and easy to review.
 - Follow existing Go conventions and project structure.
-- Prefer clear, straightforward implementations.
 - Add or update tests when changing behaviour.
-- Avoid committing secrets, local environment files, or generated artifacts.
-- Update documentation when your changes affect setup or usage.
+- Avoid committing secrets or local environment files.
+- Update documentation when necessary.
 
-## Before submitting a pull request
+## Before Submitting a Pull Request
 
 Run the test suite:
 
@@ -35,25 +76,18 @@ go test ./...
 ```
 
 Please include:
-
 - A short description of the change.
 - The reason for the change.
-- Any relevant test results.
-- Screenshots or logs when they help explain the change.
+- Relevant test results.
 
-## Issues and discussions
+For substantial changes, open an issue first so we can discuss the approach.
 
-Feel free to open an issue to:
+## Collaboration
 
-- Report a bug.
-- Suggest an improvement.
-- Discuss an architectural decision.
-- Propose a new feature.
+PayFlow is a collaborative engineering initiative.
 
-For substantial changes, opening an issue first is encouraged so we can discuss the approach before implementation.
+Respectful technical discussions, constructive feedback, experimentation, and knowledge sharing are encouraged.
 
-## A note on collaboration
+You don't need to be an expert in every technology used by PayFlow. If you're interested in learning and building together, you're welcome!
 
-PayFlow is a collaborative learning and engineering project. Respectful technical discussions, constructive feedback, and knowledge sharing are encouraged.
-
-Thanks for helping make PayFlow better!
+Thanks for being part of PayFlow!
