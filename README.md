@@ -163,10 +163,6 @@ make migrate-version
 In terminal 1:
 
 ```bash
-set -a
-source .env
-set +a
-
 go run ./cmd/api
 ```
 
@@ -177,10 +173,6 @@ The API starts on port `8080` by default.
 In terminal 2:
 
 ```bash
-set -a
-source .env
-set +a
-
 go run ./cmd/consumer
 ```
 
