@@ -1,0 +1,25 @@
+date: Wed Dec  2 12:08:53 UTC 2026
+host: Darwin MacBookPro 25.6.0 Darwin Kernel Version 25.6.0: Mon Oct 12 00:33:09 PDT 2026; root:xnu-12377.161.15.701.48~2/RELEASE_X86_64 x86_64
+docker client 29.10.1 / server 29.10.1
+git HEAD: 3e54822f49321c531a5cca6f91c100df17771e00
+go 1.26.5
+	github.com/jackc/pgx/v5 v5.10.0
+	github.com/twmb/franz-go v1.21.6
+	github.com/redis/go-redis/v9 v9.23.0 // indirect
+	github.com/twmb/franz-go/pkg/kmsg v1.13.1 // indirect
+image golang:1.26 -> sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62 | digests=[golang@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62]
+image postgres:16-alpine -> sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e | digests=[postgres@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e]
+image redpandadata/redpanda:latest -> sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5 | digests=[redpandadata/redpanda@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5]
+image redis:7-alpine -> sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe | digests=[redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe]
+image alpine:latest -> sha256:865b95f46d98cf867a156fe4a135ad3fe50d2056aa3f25ed31662dff6da4eb62 | digests=[alpine@sha256:865b95f46d98cf867a156fe4a135ad3fe50d2056aa3f25ed31662dff6da4eb62]
+container pf2-pg image-id: sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+container pf2-rp image-id: sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5
+container pf2-redis image-id: sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+postgres: PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+redpanda: rpk version: v26.3.1 Git ref:     e8e0a77f4279f39fdb768fdb8021aea0a9018700 Build date:  2026 Nov 19 20 54 12 Thu OS/Arch:     linux/amd64 Go version:  go1.27.3  Redpanda Cluster   node-0  v26.3.1 - e8e0a77f4279f39fdb768fdb8021aea0a9018700 
+redis: Redis server v=7.4.12 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=97c9b7ac751c8f00
+binaries built from working tree (read-only mount) with golang:1.26: total 116616;-rwxr-xr-x  1 <user>  <group>  40231898 Dec  2 14:08 api;-rwxr-xr-x  1 <user>  <group>  19469494 Dec  2 14:08 consumer;
+1b890525e37d77e061e169722f0987d2497014d9d3cee505949e021773ce865a  /tmp/pf2-bin/api
+8c3c413648769d5e28adff3429f926350fdc15d5a23975876541757597af63f6  /tmp/pf2-bin/consumer
+franz-go autocommit default / DisableAutoCommit usage in consumer:
+  (consumer does not reference AutoCommit options => defaults)

@@ -1,0 +1,58 @@
+[12:08:55.655Z] reset: db base, topic payments.created (1 partition), group
+NOTICE:  database "base" does not exist, skipping
+TOPIC             STATUS
+payments.created  OK
+[12:08:58.635Z] OK: api ready
+[12:08:58.660Z] POST payment
+{"ID":"637ec47b-f33f-4cde-9bf6-9e67735dff61","Amount":100,"Currency":"USD","Status":"PENDING","CreatedAt":"0001-01-01T00:00:00Z"}
+
+HTTP_STATUS=201
+                  id                  | amount | currency | status  
+--------------------------------------+--------+----------+---------
+ 637ec47b-f33f-4cde-9bf6-9e67735dff61 |    100 | USD      | PENDING
+(1 row)
+
+               event_id               |   event_type   |             aggregate_id             | published 
+--------------------------------------+----------------+--------------------------------------+-----------
+ cf8aa002-bf1f-4a59-806e-2d9cd467edb9 | PaymentCreated | 637ec47b-f33f-4cde-9bf6-9e67735dff61 | f
+(1 row)
+
+[12:09:01.997Z] OK: outbox event published
+[12:09:02.023Z] record on broker:
+invalid --format: missing open brace sequence on %h signifying how headers are written
+[12:09:02.223Z] group before consumer:
+GROUP                  payflow-consumer-group
+COORDINATOR-NODE       0
+COORDINATOR-PARTITION  __consumer_offsets/1
+STATE                  Dead
+BALANCER               
+MEMBERS                0
+TOTAL-LAG              0
+[12:09:03.069Z] OK: ledger row exists
+[12:09:03.286Z] OK: committed offset = 1
+[12:09:03.313Z] DB state:
+               event_id               |         processed_at          
+--------------------------------------+-------------------------------
+ cf8aa002-bf1f-4a59-806e-2d9cd467edb9 | 2026-12-02 12:09:02.952162+00
+(1 row)
+
+               event_id               |              payment_id              | amount | currency 
+--------------------------------------+--------------------------------------+--------+----------
+ cf8aa002-bf1f-4a59-806e-2d9cd467edb9 | 637ec47b-f33f-4cde-9bf6-9e67735dff61 |    100 | USD
+(1 row)
+
+[12:09:03.624Z] group:
+GROUP                  payflow-consumer-group
+COORDINATOR-NODE       0
+COORDINATOR-PARTITION  __consumer_offsets/1
+STATE                  Stable
+BALANCER               cooperative-sticky
+MEMBERS                1
+TOTAL-LAG              0
+
+TOPIC             PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                 CLIENT-ID  HOST
+payments.created  0          1               0                 1               0     kgo-f2db6862-a1c3-43c5-9b2b-963beb4fb176  kgo        /172.20.0.6
+[12:09:03.836Z] consumer logs:
+2026-12-02T12:09:02.926337831Z 2026/12/02 12:09:02 INFO consumer started
+2026-12-02T12:09:02.963219434Z 2026/12/02 12:09:02 INFO payment event processed successfully event_id=cf8aa002-bf1f-4a59-806e-2d9cd467edb9 payment_id=637ec47b-f33f-4cde-9bf6-9e67735dff61 topic=payments.created partition=0 offset=0
+2026-12-02T12:08:58.334636665Z {"time":"2026-12-02T12:08:58.333702948Z","level":"INFO","msg":"outbox publisher started"}

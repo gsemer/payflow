@@ -1,0 +1,71 @@
+[12:13:21.910Z] == E2 setup: fresh db/topic/group
+NOTICE:  database "e2" does not exist, skipping
+TOPIC             STATUS
+payments.created  OK
+[12:13:24.851Z] OK: api ready
+[12:13:24.878Z] POST A
+{"ID":"d16cf9d6-b842-4633-afc4-12ef121867ed","Amount":333,"Currency":"USD","Status":"PENDING","CreatedAt":"0001-01-01T00:00:00Z"}
+
+HTTP_STATUS=201
+A_PAYMENT_ID=d16cf9d6-b842-4633-afc4-12ef121867ed
+[12:13:27.930Z] OK: A published
+[12:13:32.222Z] -- before fault
+               event_id               |              payment_id              | published | processed_events | ledger_rows 
+--------------------------------------+--------------------------------------+-----------+------------------+-------------
+ b282ef39-56d8-477d-8b3d-daa1066fc5dc | d16cf9d6-b842-4633-afc4-12ef121867ed | t         |                0 |           0
+(1 row)
+
+partition=0 offset=0 ts_ms=1796213607608 key=d16cf9d6-b842-4633-afc4-12ef121867ed headers=event_id=b282ef39-56d8-477d-8b3d-daa1066fc5dc  value={"ID": "d16cf9d6-b842-4633-afc4-12ef121867ed", "Amount": 333, "Status": "PENDING", "Currency": "USD", "CreatedAt": "0001-01-01T00:00:00Z"}
+GROUP                  payflow-consumer-group
+COORDINATOR-NODE       0
+COORDINATOR-PARTITION  __consumer_offsets/1
+STATE                  Dead
+BALANCER               
+MEMBERS                0
+TOTAL-LAG              0
+[12:13:41.382Z] FAULT ACTIVE for payment A=d16cf9d6-b842-4633-afc4-12ef121867ed
+[12:13:41.765Z] == start ORIGINAL consumer
+[12:13:42.398Z] observing 22s (>3 x 5s autocommit interval), consumer kept running, no further records
+[12:14:04.444Z] -- DB state with fault active
+               event_id               |              payment_id              | published | processed_events | ledger_rows 
+--------------------------------------+--------------------------------------+-----------+------------------+-------------
+ b282ef39-56d8-477d-8b3d-daa1066fc5dc | d16cf9d6-b842-4633-afc4-12ef121867ed | t         |                0 |           0
+(1 row)
+
+ processed_events_rows 
+-----------------------
+                     0
+(1 row)
+
+ ledger_rows 
+-------------
+           0
+(1 row)
+
+
+TOPIC             PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                 CLIENT-ID  HOST
+payments.created  0          1               0                 1               0     kgo-4e8e6031-caa8-4549-946c-7e906e16006f  kgo        /172.20.0.5
+[12:14:05.313Z] == REMOVE fault
+[12:14:05.528Z] FAULT REMOVED
+[12:14:05.560Z] == restart consumer
+[12:14:06.076Z] consumer restarted
+[12:14:21.125Z] -- DB state after fault removal + restart
+               event_id               |              payment_id              | published | processed_events | ledger_rows 
+--------------------------------------+--------------------------------------+-----------+------------------+-------------
+ b282ef39-56d8-477d-8b3d-daa1066fc5dc | d16cf9d6-b842-4633-afc4-12ef121867ed | t         |                0 |           0
+(1 row)
+
+
+TOPIC             PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                 CLIENT-ID  HOST
+payments.created  0          1               0                 1               0     kgo-20b7f091-d5bf-46ce-96fa-4853cc52177e  kgo        /172.20.0.5
+[12:14:31.279Z] == CONTROL: delete group, restart consumer -> A should now apply
+GROUP                   STATUS
+payflow-consumer-group  OK
+               event_id               |              payment_id              | published | processed_events | ledger_rows 
+--------------------------------------+--------------------------------------+-----------+------------------+-------------
+ b282ef39-56d8-477d-8b3d-daa1066fc5dc | d16cf9d6-b842-4633-afc4-12ef121867ed | t         |                1 |           1
+(1 row)
+
+
+TOPIC             PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                 CLIENT-ID  HOST
+payments.created  0          1               0                 1               0     kgo-e5787cd6-677b-4b8e-b119-e538b364679b  kgo        /172.20.0.5

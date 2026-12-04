@@ -1,0 +1,2 @@
+partition=0 offset=0 ts_ms=1796213389222 key=b9ee312e-13e7-473b-9750-8de53f264325 headers=event_id=36dc0487-39ec-4c10-9539-6902dd4a069c  value={"ID": "b9ee312e-13e7-473b-9750-8de53f264325", "Amount": 111, "Status": "PENDING", "Currency": "USD", "CreatedAt": "0001-01-01T00:00:00Z"}
+partition=0 offset=1 ts_ms=1796213392216 key=b435b4a7-365f-4416-8cb7-db4c7fd30816 headers=event_id=9a935c6f-d853-4cb7-bec9-cd07826cb6e9  value={"ID": "b435b4a7-365f-4416-8cb7-db4c7fd30816", "Amount": 222, "Status": "PENDING", "Currency": "USD", "CreatedAt": "0001-01-01T00:00:00Z"}

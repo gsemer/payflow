@@ -1,0 +1,110 @@
+[12:15:15.040Z] == E3 setup: fresh db, fresh redis keyspace, topic
+NOTICE:  database "e3" does not exist, skipping
+OK
+[12:15:19.389Z] OK: api-redis ready
+[12:15:21.480Z] OK: api-noredis ready
+[12:15:21.731Z] redis keys at start: []
+[start] redis: keyspace_hits:0 keyspace_misses:4 
+[start] pg idx_scan: idempotency_keys_pkey=0, payments_pkey=0
+[12:15:24.172Z] ################ CASE A (PostgreSQL path, Redis unreachable for this API instance)
+[A0] redis: keyspace_hits:0 keyspace_misses:4 
+[A0] pg idx_scan: idempotency_keys_pkey=0, payments_pkey=0
+[12:15:26.658Z] A1: key K-A amount=100 USD
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Wed, 02 Dec 2026 12:15:30 GMT
+Content-Length: 130
+
+{"ID":"cc99894f-dfb5-42d5-81f1-b0d3531910b4","Amount":100,"Currency":"USD","Status":"PENDING","CreatedAt":"0001-01-01T00:00:00Z"}
+
+[A1] redis: keyspace_hits:0 keyspace_misses:4 
+[A1] pg idx_scan: idempotency_keys_pkey=1, payments_pkey=1
+[12:15:33.167Z] redis keys after A1: [] (empty => this instance never populated Redis)
+[12:15:33.201Z] A2: key K-A amount=999 EUR (different payload)
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Wed, 02 Dec 2026 12:15:37 GMT
+Content-Length: 137
+
+{"ID":"cc99894f-dfb5-42d5-81f1-b0d3531910b4","Amount":100,"Currency":"USD","Status":"PENDING","CreatedAt":"2026-12-02T12:15:28.644223Z"}
+
+[A2] redis: keyspace_hits:0 keyspace_misses:4 
+[A2] pg idx_scan: idempotency_keys_pkey=2, payments_pkey=2
+[12:15:39.449Z] ################ CASE B (Redis cache-hit path)
+[12:15:39.491Z] B1: key K-B amount=100 USD
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Wed, 02 Dec 2026 12:15:39 GMT
+Content-Length: 130
+
+{"ID":"c831d2c4-0cfd-4a4b-aaf9-827c6072963d","Amount":100,"Currency":"USD","Status":"PENDING","CreatedAt":"0001-01-01T00:00:00Z"}
+
+[12:15:39.800Z] cache entry: key=payflow:idempotency:K-B ; value(s):
+  payflow:idempotency:K-B => c831d2c4-0cfd-4a4b-aaf9-827c6072963d (ttl 86399s)
+[B1] redis: keyspace_hits:2 keyspace_misses:5 
+[B1] pg idx_scan: idempotency_keys_pkey=3, payments_pkey=3
+[12:15:42.880Z] B2: key K-B amount=999 EUR (different payload)
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Wed, 02 Dec 2026 12:15:42 GMT
+Content-Length: 137
+
+{"ID":"c831d2c4-0cfd-4a4b-aaf9-827c6072963d","Amount":100,"Currency":"USD","Status":"PENDING","CreatedAt":"2026-12-02T12:15:39.522322Z"}
+
+[B2] redis: keyspace_hits:3 keyspace_misses:5 
+[B2] pg idx_scan: idempotency_keys_pkey=3, payments_pkey=4
+[12:15:46.360Z] ################ CASE C (positive control: identical key + identical payload)
+[12:15:46.442Z] C1 (PG path): K-C1 100 USD twice via no-redis instance
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Wed, 02 Dec 2026 12:15:50 GMT
+Content-Length: 130
+
+{"ID":"efeb13d1-6f9d-4cf6-88a4-32cde6ee9edb","Amount":100,"Currency":"USD","Status":"PENDING","CreatedAt":"0001-01-01T00:00:00Z"}
+
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Wed, 02 Dec 2026 12:15:54 GMT
+Content-Length: 137
+
+{"ID":"efeb13d1-6f9d-4cf6-88a4-32cde6ee9edb","Amount":100,"Currency":"USD","Status":"PENDING","CreatedAt":"2026-12-02T12:15:48.387417Z"}
+
+[12:15:54.181Z] C2 (cache path): K-C2 100 USD twice via redis instance
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Wed, 02 Dec 2026 12:15:54 GMT
+Content-Length: 130
+
+{"ID":"cd98dc5b-9e75-458f-8865-591bcc40da4f","Amount":100,"Currency":"USD","Status":"PENDING","CreatedAt":"0001-01-01T00:00:00Z"}
+
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Wed, 02 Dec 2026 12:15:54 GMT
+Content-Length: 137
+
+{"ID":"cd98dc5b-9e75-458f-8865-591bcc40da4f","Amount":100,"Currency":"USD","Status":"PENDING","CreatedAt":"2026-12-02T12:15:54.213486Z"}
+
+[end] redis: keyspace_hits:4 keyspace_misses:6 
+[end] pg idx_scan: idempotency_keys_pkey=5, payments_pkey=6
+[12:15:56.792Z] ################ DB STATE per idempotency key
+ idempotency_key |              payment_id              | amount | currency | status  | payment_rows | outbox_rows 
+-----------------+--------------------------------------+--------+----------+---------+--------------+-------------
+ K-A             | cc99894f-dfb5-42d5-81f1-b0d3531910b4 |    100 | USD      | PENDING |            1 |           1
+ K-B             | c831d2c4-0cfd-4a4b-aaf9-827c6072963d |    100 | USD      | PENDING |            1 |           1
+ K-C1            | efeb13d1-6f9d-4cf6-88a4-32cde6ee9edb |    100 | USD      | PENDING |            1 |           1
+ K-C2            | cd98dc5b-9e75-458f-8865-591bcc40da4f |    100 | USD      | PENDING |            1 |           1
+(4 rows)
+
+ payments_total | keys_total | outbox_total 
+----------------+------------+--------------
+              4 |          4 |            4
+(1 row)
+
+               event_id               |              payment_id              | amount | currency 
+--------------------------------------+--------------------------------------+--------+----------
+ 75146c2e-b3d1-46f5-89ea-9c9e1f06cf72 | cc99894f-dfb5-42d5-81f1-b0d3531910b4 | 100    | USD
+ 271ff0dc-5b01-4eb5-9552-c2a73c4baf95 | c831d2c4-0cfd-4a4b-aaf9-827c6072963d | 100    | USD
+ b875786c-54cb-4d32-af79-76f8b6088aae | efeb13d1-6f9d-4cf6-88a4-32cde6ee9edb | 100    | USD
+ 1af8bb2a-55af-4f6b-a40a-93b708f222f8 | cd98dc5b-9e75-458f-8865-591bcc40da4f | 100    | USD
+(4 rows)
+

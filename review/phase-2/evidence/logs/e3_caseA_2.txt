@@ -1,0 +1,7 @@
+HTTP/1.1 201 Created
+Content-Type: application/json
+Date: Wed, 02 Dec 2026 12:15:37 GMT
+Content-Length: 137
+
+{"ID":"cc99894f-dfb5-42d5-81f1-b0d3531910b4","Amount":100,"Currency":"USD","Status":"PENDING","CreatedAt":"2026-12-02T12:15:28.644223Z"}
+

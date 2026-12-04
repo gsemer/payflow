@@ -1,0 +1,21 @@
+ idempotency_key |              payment_id              | amount | currency | status  | payment_rows | outbox_rows 
+-----------------+--------------------------------------+--------+----------+---------+--------------+-------------
+ K-A             | cc99894f-dfb5-42d5-81f1-b0d3531910b4 |    100 | USD      | PENDING |            1 |           1
+ K-B             | c831d2c4-0cfd-4a4b-aaf9-827c6072963d |    100 | USD      | PENDING |            1 |           1
+ K-C1            | efeb13d1-6f9d-4cf6-88a4-32cde6ee9edb |    100 | USD      | PENDING |            1 |           1
+ K-C2            | cd98dc5b-9e75-458f-8865-591bcc40da4f |    100 | USD      | PENDING |            1 |           1
+(4 rows)
+
+ payments_total | keys_total | outbox_total 
+----------------+------------+--------------
+              4 |          4 |            4
+(1 row)
+
+               event_id               |              payment_id              | amount | currency 
+--------------------------------------+--------------------------------------+--------+----------
+ 75146c2e-b3d1-46f5-89ea-9c9e1f06cf72 | cc99894f-dfb5-42d5-81f1-b0d3531910b4 | 100    | USD
+ 271ff0dc-5b01-4eb5-9552-c2a73c4baf95 | c831d2c4-0cfd-4a4b-aaf9-827c6072963d | 100    | USD
+ b875786c-54cb-4d32-af79-76f8b6088aae | efeb13d1-6f9d-4cf6-88a4-32cde6ee9edb | 100    | USD
+ 1af8bb2a-55af-4f6b-a40a-93b708f222f8 | cd98dc5b-9e75-458f-8865-591bcc40da4f | 100    | USD
+(4 rows)
+

@@ -1,0 +1,2 @@
+2026-12-02T12:14:33.458824442Z 2026/12/02 12:14:33 INFO consumer started
+2026-12-02T12:14:33.507420079Z 2026/12/02 12:14:33 INFO payment event processed successfully event_id=b282ef39-56d8-477d-8b3d-daa1066fc5dc payment_id=d16cf9d6-b842-4633-afc4-12ef121867ed topic=payments.created partition=0 offset=0

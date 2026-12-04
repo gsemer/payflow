@@ -1,0 +1,7 @@
+go version go1.26.11 linux/amd64
+total 58308
+-rwxr-xr-x 1 root root 40231898 Dec  2 12:08 api
+-rwxr-xr-x 1 root root 19469494 Dec  2 12:08 consumer
+[12:08:27.543Z] OK: postgres ready
+[12:08:27.802Z] OK: redpanda ready
+[12:08:28.074Z] OK: redis ready

@@ -1,0 +1,98 @@
+[12:09:43.097Z] == E1 setup: fresh db/topic/group
+NOTICE:  database "e1" does not exist, skipping
+TOPIC             STATUS
+payments.created  OK
+PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
+0          0       1      [0]       0                 0
+[12:09:46.500Z] OK: api ready
+[12:09:46.541Z] POST A
+{"ID":"b9ee312e-13e7-473b-9750-8de53f264325","Amount":111,"Currency":"USD","Status":"PENDING","CreatedAt":"0001-01-01T00:00:00Z"}
+
+HTTP_STATUS=201
+A_PAYMENT_ID=b9ee312e-13e7-473b-9750-8de53f264325
+[12:09:49.679Z] OK: A published
+[12:09:49.705Z] POST B
+{"ID":"b435b4a7-365f-4416-8cb7-db4c7fd30816","Amount":222,"Currency":"USD","Status":"PENDING","CreatedAt":"0001-01-01T00:00:00Z"}
+
+HTTP_STATUS=201
+B_PAYMENT_ID=b435b4a7-365f-4416-8cb7-db4c7fd30816
+[12:09:52.261Z] OK: B published
+[12:09:52.576Z] -- outbox / broker state before fault
+               event_id               |              payment_id              | published | processed_events | ledger_rows 
+--------------------------------------+--------------------------------------+-----------+------------------+-------------
+ 36dc0487-39ec-4c10-9539-6902dd4a069c | b9ee312e-13e7-473b-9750-8de53f264325 | t         |                0 |           0
+ 9a935c6f-d853-4cb7-bec9-cd07826cb6e9 | b435b4a7-365f-4416-8cb7-db4c7fd30816 | t         |                0 |           0
+(2 rows)
+
+invalid --format: unknown %d{ time specification in "15:04:05.000} key=%k headers=%h{%k=%v } value=%v\\n"
+[12:09:53.235Z] group (no consumer yet):
+GROUP                  payflow-consumer-group
+COORDINATOR-NODE       0
+COORDINATOR-PARTITION  __consumer_offsets/1
+STATE                  Empty
+BALANCER               
+MEMBERS                0
+TOTAL-LAG              0
+[12:09:53.680Z] == install fault trigger, then activate for A only
+cp: /dev/null and /dev/null are identical (not copied).
+[12:09:54.107Z] FAULT ACTIVE for payment A=b9ee312e-13e7-473b-9750-8de53f264325
+[12:09:54.584Z] == start ORIGINAL consumer (T0=12:09:54.547Z)
+[12:09:55.586Z] OK: B applied (ledger row for B)
+[12:09:55.613Z] B applied; observing 14s (> 2 autocommit intervals of 5s) with consumer running
+[12:10:09.665Z] -- DB state with fault active
+               event_id               |              payment_id              | published | processed_events | ledger_rows 
+--------------------------------------+--------------------------------------+-----------+------------------+-------------
+ 36dc0487-39ec-4c10-9539-6902dd4a069c | b9ee312e-13e7-473b-9750-8de53f264325 | t         |                0 |           0
+ 9a935c6f-d853-4cb7-bec9-cd07826cb6e9 | b435b4a7-365f-4416-8cb7-db4c7fd30816 | t         |                1 |           1
+(2 rows)
+
+               event_id               
+--------------------------------------
+ 9a935c6f-d853-4cb7-bec9-cd07826cb6e9
+(1 row)
+
+GROUP                  payflow-consumer-group
+COORDINATOR-NODE       0
+COORDINATOR-PARTITION  __consumer_offsets/1
+STATE                  Stable
+BALANCER               cooperative-sticky
+MEMBERS                1
+TOTAL-LAG              0
+
+TOPIC             PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                 CLIENT-ID  HOST
+payments.created  0          2               0                 2               0     kgo-02d92980-168f-46b2-bd77-5438aaafe58a  kgo        /172.20.0.5
+[12:10:10.363Z] == REMOVE fault
+[12:10:10.615Z] FAULT REMOVED
+[12:10:10.663Z] == restart consumer (SIGTERM stop + start)
+[12:10:11.426Z] consumer restarted
+[12:10:11.472Z] observing 15s after restart
+[12:10:26.517Z] -- DB state after fault removal + restart
+               event_id               |              payment_id              | published | processed_events | ledger_rows 
+--------------------------------------+--------------------------------------+-----------+------------------+-------------
+ 36dc0487-39ec-4c10-9539-6902dd4a069c | b9ee312e-13e7-473b-9750-8de53f264325 | t         |                0 |           0
+ 9a935c6f-d853-4cb7-bec9-cd07826cb6e9 | b435b4a7-365f-4416-8cb7-db4c7fd30816 | t         |                1 |           1
+(2 rows)
+
+GROUP                  payflow-consumer-group
+COORDINATOR-NODE       0
+COORDINATOR-PARTITION  __consumer_offsets/1
+STATE                  Stable
+BALANCER               cooperative-sticky
+MEMBERS                1
+TOTAL-LAG              0
+
+TOPIC             PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                 CLIENT-ID  HOST
+payments.created  0          2               0                 2               0     kgo-5cadb869-356f-4d2a-aa3a-1067b4204ef6  kgo        /172.20.0.5
+[12:10:28.368Z] -- __consumer_offsets commit records (broker side)
+[12:10:28.705Z] == CONTROL (not part of observation window): delete group, restart consumer -> proves A is valid & would succeed
+GROUP                   STATUS
+payflow-consumer-group  OK
+               event_id               |              payment_id              | published | processed_events | ledger_rows 
+--------------------------------------+--------------------------------------+-----------+------------------+-------------
+ 36dc0487-39ec-4c10-9539-6902dd4a069c | b9ee312e-13e7-473b-9750-8de53f264325 | t         |                1 |           1
+ 9a935c6f-d853-4cb7-bec9-cd07826cb6e9 | b435b4a7-365f-4416-8cb7-db4c7fd30816 | t         |                1 |           1
+(2 rows)
+
+
+TOPIC             PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                 CLIENT-ID  HOST
+payments.created  0          2               0                 2               0     kgo-710d52c8-cbb8-41c2-bff5-a2b1d083f3e1  kgo        /172.20.0.5

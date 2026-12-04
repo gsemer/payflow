@@ -1,0 +1,4 @@
+2026-12-02T12:13:42.472411747Z 2026/12/02 12:13:42 INFO consumer started
+2026-12-02T12:13:42.530830497Z 2026/12/02 12:13:42 ERROR failed to process payment event event_id=b282ef39-56d8-477d-8b3d-daa1066fc5dc payment_id=d16cf9d6-b842-4633-afc4-12ef121867ed error="ERROR: pf2 injected fault: ledger insert rejected for payment d16cf9d6-b842-4633-afc4-12ef121867ed (SQLSTATE 53300)"
+2026-12-02T12:14:05.629796428Z 2026/12/02 12:14:05 INFO consumer shutdown requested
+2026-12-02T12:14:06.170619781Z 2026/12/02 12:14:06 INFO consumer started

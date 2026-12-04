@@ -1,0 +1,14 @@
+pf2-pg
+pf2-rp
+pf2-redis
+pf2-net
+--- remaining pf2 containers/networks/volumes:
+none (containers)
+none (networks)
+dangling volumes (should not include ours; count): 243
+--- other (pre-existing) containers still running:        8
+--- git status:
+?? review/
+--- diff of tracked files (empty = unchanged):
+HEAD=3e54822f49321c531a5cca6f91c100df17771e00
+elapsed since Phase 2 start: 615s

@@ -1,0 +1,1 @@
+partition=0 offset=0 ts_ms=1796213607608 key=d16cf9d6-b842-4633-afc4-12ef121867ed headers=event_id=b282ef39-56d8-477d-8b3d-daa1066fc5dc  value={"ID": "d16cf9d6-b842-4633-afc4-12ef121867ed", "Amount": 333, "Status": "PENDING", "Currency": "USD", "CreatedAt": "0001-01-01T00:00:00Z"}

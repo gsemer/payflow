@@ -1,0 +1,47 @@
+{"time":"2026-12-02T12:15:19.359901306Z","level":"INFO","msg":"Payflow Starting..!"}
+{"time":"2026-12-02T12:15:19.393957441Z","level":"INFO","msg":"database connected"}
+{"time":"2026-12-02T12:15:21.401493275Z","level":"INFO","msg":"repository initialized"}
+{"time":"2026-12-02T12:15:21.401576958Z","level":"INFO","msg":"Payflow starting","port":"8080"}
+Server starting on port: 8080
+{"time":"2026-12-02T12:15:21.407253911Z","level":"INFO","msg":"Application started. Waiting for shutdown signal..."}
+{"time":"2026-12-02T12:15:21.407354604Z","level":"INFO","msg":"outbox publisher started"}
+redis: 2026/12/02 12:15:27 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:27 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:28 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:28 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+{"time":"2026-12-02T12:15:28.643215069Z","level":"WARN","msg":"Redis lookup failed; falling back to PostgreSQL","error":"dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host"}
+redis: 2026/12/02 12:15:29 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:29 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:30 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:30 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+{"time":"2026-12-02T12:15:30.536788785Z","level":"WARN","msg":"failed to cache payment ID","error":"dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host"}
+redis: 2026/12/02 12:15:33 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:34 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:34 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:35 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+{"time":"2026-12-02T12:15:35.133093026Z","level":"WARN","msg":"Redis lookup failed; falling back to PostgreSQL","error":"dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host"}
+redis: 2026/12/02 12:15:35 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:36 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:36 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:37 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+{"time":"2026-12-02T12:15:37.023542852Z","level":"WARN","msg":"failed to cache payment ID","error":"dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host"}
+redis: 2026/12/02 12:15:46 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:47 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:47 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:48 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+{"time":"2026-12-02T12:15:48.38548548Z","level":"WARN","msg":"Redis lookup failed; falling back to PostgreSQL","error":"dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host"}
+redis: 2026/12/02 12:15:48 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:49 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:49 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:50 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+{"time":"2026-12-02T12:15:50.292462544Z","level":"WARN","msg":"failed to cache payment ID","error":"dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host"}
+redis: 2026/12/02 12:15:50 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:51 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:51 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:52 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+{"time":"2026-12-02T12:15:52.204801322Z","level":"WARN","msg":"Redis lookup failed; falling back to PostgreSQL","error":"dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host"}
+redis: 2026/12/02 12:15:52 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:53 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:53 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+redis: 2026/12/02 12:15:54 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host
+{"time":"2026-12-02T12:15:54.133783008Z","level":"WARN","msg":"failed to cache payment ID","error":"dial tcp: lookup pf2-no-such-redis on 127.0.0.11:53: no such host"}
