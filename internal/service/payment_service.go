@@ -17,6 +17,8 @@ import (
 	"github.com/ravikirankb/payflow/internal/repository"
 )
 
+var PaymentConflictError = errors.New("request hash mismatch for idempotency key")
+
 type PaymentService struct {
 	db              *sql.DB
 	paymentRepo     *repository.PaymentRepository
@@ -68,6 +70,7 @@ func (s *PaymentService) CreatePayment(
 	amount int64,
 	currency string,
 	idempotencyKey string,
+	requestHash string,
 ) (*model.Payment, error) {
 	// Redis is an optimization. PostgreSQL remains authoritative.
 	if s.paymentCache != nil {
@@ -80,6 +83,17 @@ func (s *PaymentService) CreatePayment(
 			tx, txErr := s.db.BeginTx(ctx, nil)
 			if txErr != nil {
 				return nil, txErr
+			}
+
+			hash, hashErr := s.idempotencyRepo.GetRequestHash(ctx, tx, idempotencyKey)
+			if hashErr != nil {
+				_ = tx.Rollback()
+				return nil, hashErr
+			}
+
+			if hash != "" && requestHash != hash {
+				_ = tx.Rollback()
+				return nil, PaymentConflictError
 			}
 
 			payment, getErr := s.paymentRepo.GetByIDTx(ctx, tx, paymentID)
@@ -115,6 +129,16 @@ func (s *PaymentService) CreatePayment(
 	}
 
 	if existingPaymentID != "" {
+
+		hash, err := s.idempotencyRepo.GetRequestHash(ctx, tx, idempotencyKey)
+		if err != nil {
+			return nil, err
+		}
+
+		if hash != "" && requestHash != hash {
+			return nil, PaymentConflictError
+		}
+
 		payment, err := s.paymentRepo.GetByIDTx(ctx, tx, existingPaymentID)
 		if err != nil {
 			return nil, err
@@ -152,7 +176,7 @@ func (s *PaymentService) CreatePayment(
 	}
 
 	if err := s.idempotencyRepo.Save(
-		ctx, tx, idempotencyKey, payment.ID,
+		ctx, tx, idempotencyKey, payment.ID, requestHash,
 	); err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -164,6 +188,15 @@ func (s *PaymentService) CreatePayment(
 				return nil, err
 			}
 			defer tx2.Rollback()
+
+			hash, err := s.idempotencyRepo.GetRequestHash(ctx, tx2, idempotencyKey)
+			if err != nil {
+				return nil, err
+			}
+
+			if hash != "" && requestHash != hash {
+				return nil, PaymentConflictError
+			}
 
 			paymentID, err := s.idempotencyRepo.GetPaymentID(
 				ctx, tx2, idempotencyKey,

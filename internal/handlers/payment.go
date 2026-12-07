@@ -2,10 +2,12 @@ package handlers
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 
 	"github.com/ravikirankb/payflow/internal/service"
+	"github.com/ravikirankb/payflow/internal/utils"
 )
 
 type CreatePaymentRequest struct {
@@ -44,8 +46,13 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 		}
 
 		var req CreatePaymentRequest
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "failed to read request body")
+			return
+		}
 
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := json.NewDecoder(strings.NewReader(string(body))).Decode(&req); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
@@ -60,7 +67,13 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 			req.Amount,
 			req.Currency,
 			key,
+			utils.GenerateRequestHash(body),
 		)
+
+		if err == service.PaymentConflictError {
+			writeError(w, http.StatusConflict, "request hash mismatch for idempotency key")
+			return
+		}
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to create payment")
