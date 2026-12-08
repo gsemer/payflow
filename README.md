@@ -96,8 +96,11 @@ Install the following before running PayFlow:
 
 - Go
 - Docker Desktop with Docker Compose
-- golang-migrate CLI (v4)
 - Git
+
+PostgreSQL, Redis and Redpanda run in Docker, and migrations run in a container, so you do not need a local PostgreSQL or the golang-migrate CLI.
+
+> **Port conflicts:** the containers publish ports `5432`, `6379` and `9092` on localhost. Stop any locally installed PostgreSQL or Redis first (on macOS with Homebrew: `brew services stop postgresql@<version>`), otherwise the app may connect to the local service instead of the container.
 
 ### 1. Clone the repository
 
@@ -130,55 +133,50 @@ These values are intended for local development. Change them if your local servi
 
 ### 3. Start infrastructure
 
-Start PostgreSQL, Redis, and Redpanda:
+Start PostgreSQL, Redis and Redpanda, apply database migrations and create the Kafka topics:
 
 ```bash
-docker compose -f deployments/docker/docker-compose.yml up -d
+make infra-up
 ```
 
-Verify the containers are running:
+This waits until every service is healthy, then:
+
+- applies all migrations to the `payflow` (development) and `payflow_test` (tests) databases;
+- creates the `payments.created` topic in Redpanda.
+
+It is safe to run again: migrations and topic creation are skipped when already applied.
+
+Check the containers and the migration version:
 
 ```bash
-docker ps
-```
-
-### 4. Apply database migrations
-
-Make sure the golang-migrate CLI is installed and available in your PATH.
-
-Run:
-
-```bash
-make migrate-up
-```
-
-Check the current migration version:
-
-```bash
+make infra-ps
 make migrate-version
 ```
 
-### 5. Start the API
+### 4. Start the API and the event consumer
 
-In terminal 1:
-
-```bash
-go run ./cmd/api
-```
-
-The API starts on port `8080` by default.
-
-### 6. Start the event consumer
-
-In terminal 2:
+The API and the consumer are separate programs (`cmd/api` and `cmd/consumer`) so they can be deployed and scaled independently. For local development, start both in one terminal:
 
 ```bash
-go run ./cmd/consumer
+make run
 ```
 
-The consumer listens for payment events published to Redpanda.
+This builds both binaries into `bin/` and runs them side by side, with log lines prefixed `[api]` and `[consumer]`. Ctrl+C stops both, and if either one exits, the other is stopped too. The API listens on port `8080` by default; the consumer listens for payment events published to Redpanda.
 
-### 7. Verify the API
+To start the infrastructure and the application with a single command:
+
+```bash
+make infra-up run
+```
+
+To run them separately instead, for example to restart only one of them:
+
+```bash
+go run ./cmd/api        # terminal 1
+go run ./cmd/consumer   # terminal 2
+```
+
+### 5. Verify the API
 
 Health check:
 
@@ -194,11 +192,13 @@ curl http://localhost:8080/ready
 
 ## Running tests
 
-Run the Go test suite:
+Run the Go test suite against the `payflow_test` database (requires `make infra-up`):
 
 ```bash
-go test ./...
+make test
 ```
+
+Plain `go test ./...` falls back to the development database unless `PAYFLOW_TEST_DSN` is set.
 
 ## Load testing
 
@@ -216,27 +216,42 @@ Use the scripts against a running local instance. Load-test results depend on yo
 
 Migration files are maintained under `migrations/`.
 
-Available Make targets:
+`make infra-up` applies them automatically. The Make targets below run golang-migrate in a container and act on the `payflow` database by default:
 
 ```bash
 make migrate-up
 make migrate-version
 make migrate-down
+make migrate-version DB_NAME=payflow_test   # target the test database
 ```
 
 `migrate-down` rolls back one migration. Use it carefully, especially if your database contains data you want to preserve.
+
+Open a `psql` shell in the PostgreSQL container:
+
+```bash
+make psql
+```
 
 ## Stopping local infrastructure
 
 Stop the services:
 
 ```bash
-docker compose -f deployments/docker/docker-compose.yml down
+make infra-down
 ```
 
 This preserves the named Docker volumes and their data.
 
-To remove the local database and Redis data as well, you would need to remove the volumes explicitly. Do this only if you intend to reset your local environment.
+To delete all local PostgreSQL, Redis and Redpanda data and start again from a clean state:
+
+```bash
+make infra-reset
+```
+
+Do this only if you intend to reset your local environment.
+
+Follow the container logs with `make infra-logs`.
 
 ## Project structure
 
@@ -255,6 +270,7 @@ payflow/
 │   ├── repository/          # Data access
 │   └── service/             # Business logic
 ├── migrations/              # Database migrations
+├── scripts/                 # Local development scripts
 ├── tests/                   # Load and other tests
 ├── k8s/                     # Kubernetes manifests
 ├── Dockerfile

@@ -1,6 +1,19 @@
+# Local development infrastructure for PayFlow.
+#
+# Runs PostgreSQL, Redis and Redpanda in Docker. The API and consumer run on
+# the host (`go run ./cmd/api`, `go run ./cmd/consumer`) and reach these
+# services through the published localhost ports.
+#
+# Usage (from the repository root):
+#   make infra-up      # start, wait for healthy, apply migrations, create topics
+#   make infra-down    # stop, keep data
+#   make infra-reset   # delete data volumes and start fresh
+
+name: payflow
+
 services:
   postgres:
-    image: postgres:16
+    image: postgres:16-alpine
     container_name: payflow-postgres
     environment:
       POSTGRES_USER: postgres
@@ -10,9 +23,50 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Runs once, when the data volume is first created.
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Check over TCP: during first-time init Postgres listens only on its
+      # Unix socket, so this stays unhealthy until the real server is up.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "payflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # One-shot: applies migrations to the dev and test databases, then exits.
+  migrate:
+    image: migrate/migrate:v4.19.1
+    container_name: payflow-migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../../migrations:/migrations:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        for db in payflow payflow_test; do
+          echo "migrating $$db"
+          migrate -path /migrations -database "postgres://postgres:postgres@postgres:5432/$$db?sslmode=disable" up
+        done
+
+  redis:
+    image: redis:7-alpine
+    container_name: payflow-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
   redpanda:
-    image: redpandadata/redpanda:latest
+    image: redpandadata/redpanda:v26.3.1
     container_name: payflow-redpanda
     command:
       - redpanda
@@ -27,22 +81,41 @@ services:
       - --node-id
       - "0"
       - --check=false
+      # Two listeners: "internal" for containers on the compose network,
+      # "external" for processes on the host (the API and consumer).
       - --kafka-addr
-      - PLAINTEXT://0.0.0.0:9092
+      - internal://0.0.0.0:29092,external://0.0.0.0:9092
       - --advertise-kafka-addr
-      - PLAINTEXT://localhost:9092
+      - internal://redpanda:29092,external://localhost:9092
     ports:
       - "9092:9092"
-
-  redis:
-    image: redis:7-alpine
-    container_name: payflow-redis
-    ports:
-      - "6379:6379"
     volumes:
-      - redis_data:/data
-    command: redis-server --appendonly yes
+      - redpanda_data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true'"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  # One-shot: creates the topics the application uses, then exits.
+  redpanda-init:
+    image: redpandadata/redpanda:v26.3.1
+    container_name: payflow-redpanda-init
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        topic=payments.created
+        if rpk topic describe "$$topic" -X brokers=redpanda:29092 >/dev/null 2>&1; then
+          echo "topic $$topic already exists"
+        else
+          rpk topic create "$$topic" --partitions 1 --replicas 1 -X brokers=redpanda:29092
+        fi
 
 volumes:
   postgres_data:
   redis_data:
+  redpanda_data:
