@@ -9,6 +9,52 @@ import (
 	"github.com/ravikirankb/payflow/internal/service"
 )
 
+var supportedCurrencies = map[string]bool{
+	"EUR": true, // Euro
+	"USD": true, // US Dollar
+	"GBP": true, // British Pound
+	"JPY": true, // Japanese Yen
+	"CHF": true, // Swiss Franc
+	"CAD": true, // Canadian Dollar
+	"AUD": true, // Australian Dollar
+	"NZD": true, // New Zealand Dollar
+	"CNY": true, // Chinese Yuan
+	"HKD": true, // Hong Kong Dollar
+	"SGD": true, // Singapore Dollar
+	"INR": true, // Indian Rupee
+	"KRW": true, // South Korean Won
+	"SEK": true, // Swedish Krona
+	"NOK": true, // Norwegian Krone
+	"DKK": true, // Danish Krone
+	"PLN": true, // Polish Zloty
+	"CZK": true, // Czech Koruna
+	"HUF": true, // Hungarian Forint
+	"RON": true, // Romanian Leu
+	"BGN": true, // Bulgarian Lev
+	"TRY": true, // Turkish Lira
+	"BRL": true, // Brazilian Real
+	"MXN": true, // Mexican Peso
+	"ZAR": true, // South African Rand
+	"AED": true, // UAE Dirham
+	"SAR": true, // Saudi Riyal
+	"ILS": true, // Israeli New Shekel
+	"THB": true, // Thai Baht
+	"IDR": true, // Indonesian Rupiah
+	"MYR": true, // Malaysian Ringgit
+	"PHP": true, // Philippine Peso
+	"VND": true, // Vietnamese Dong
+	"ISK": true, // Icelandic Krona
+	"UAH": true, // Ukrainian Hryvnia
+	"CLP": true, // Chilean Peso
+	"COP": true, // Colombian Peso
+	"ARS": true, // Argentine Peso
+	"EGP": true, // Egyptian Pound
+	"PKR": true, // Pakistani Rupee
+	"BDT": true, // Bangladeshi Taka
+}
+
+const maxPaymentAmount int64 = 100_000
+
 type CreatePaymentRequest struct {
 	Amount   int64  `json:"amount"`
 	Currency string `json:"currency"`
@@ -20,13 +66,18 @@ func (req CreatePaymentRequest) Validate() error {
 	if req.Amount <= 0 {
 		validationErrors.Add("amount", "must be greater than zero")
 	}
+	if req.Amount > maxPaymentAmount {
+		validationErrors.Add("amount", "exceeds maximum allowed amount")
+	}
 
 	if len(req.Currency) != 3 {
 		validationErrors.Add("currency", "must be a 3-letter ISO code")
 	}
-
 	if strings.ToUpper(req.Currency) != req.Currency {
 		validationErrors.Add("currency", "must be uppercase")
+	}
+	if !supportedCurrencies[req.Currency] {
+		validationErrors.Add("currency", "is not supported")
 	}
 
 	if len(validationErrors.Errors) > 0 {
