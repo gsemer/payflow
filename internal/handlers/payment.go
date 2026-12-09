@@ -50,8 +50,7 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 		}
 
 		var req CreatePaymentRequest
-
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := DecodeJSON(w, r, &req); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
