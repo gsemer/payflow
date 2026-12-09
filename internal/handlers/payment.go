@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/ravikirankb/payflow/internal/model"
 	"github.com/ravikirankb/payflow/internal/service"
 )
 
@@ -13,20 +14,25 @@ type CreatePaymentRequest struct {
 	Currency string `json:"currency"`
 }
 
-func validateCreatePaymentRequest(req CreatePaymentRequest) string {
+func (req CreatePaymentRequest) Validate() error {
+	var validationErrors model.ValidationErrors
+
 	if req.Amount <= 0 {
-		return "amount must be greater than zero"
+		validationErrors.Add("amount", "must be greater than zero")
 	}
 
 	if len(req.Currency) != 3 {
-		return "currency must be a 3-letter ISO code"
+		validationErrors.Add("currency", "must be a 3-letter ISO code")
 	}
 
 	if strings.ToUpper(req.Currency) != req.Currency {
-		return "currency must be uppercase"
+		validationErrors.Add("currency", "must be uppercase")
 	}
 
-	return ""
+	if len(validationErrors.Errors) > 0 {
+		return validationErrors
+	}
+	return nil
 }
 
 func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
@@ -50,8 +56,8 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 			return
 		}
 
-		if msg := validateCreatePaymentRequest(req); msg != "" {
-			writeError(w, http.StatusBadRequest, msg)
+		if err := req.Validate(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 
