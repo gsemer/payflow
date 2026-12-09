@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"database/sql"
+
+	"github.com/ravikirankb/payflow/internal/model"
 )
 
 type IdempotencyRepository struct {
@@ -13,20 +15,20 @@ func NewIdempotencyRepository(db *sql.DB) *IdempotencyRepository {
 	return &IdempotencyRepository{db: db}
 }
 
-func (r *IdempotencyRepository) GetPaymentID(ctx context.Context, tx *sql.Tx, key string) (string, error) {
-	var paymentID string
+func (r *IdempotencyRepository) GetPaymentDetails(ctx context.Context, tx *sql.Tx, key string) (*model.IdempotencyKeys, error) {
+	var obj model.IdempotencyKeys
 
 	err := tx.QueryRowContext(
 		ctx,
-		`SELECT payment_id FROM idempotency_keys WHERE idempotency_key = $1`,
+		`SELECT payment_id, request_hash FROM idempotency_keys WHERE idempotency_key = $1`,
 		key,
-	).Scan(&paymentID)
+	).Scan(&obj.PaymentId, &obj.RequestHash)
 
 	if err == sql.ErrNoRows {
-		return "", nil
+		return &model.IdempotencyKeys{}, nil
 	}
 
-	return paymentID, err
+	return &obj, err
 }
 
 func (r *IdempotencyRepository) Save(ctx context.Context, tx *sql.Tx, key, paymentID, requestHash string) error {
@@ -40,19 +42,4 @@ func (r *IdempotencyRepository) Save(ctx context.Context, tx *sql.Tx, key, payme
 	)
 
 	return err
-}
-
-func (r *IdempotencyRepository) GetRequestHash(ctx context.Context, tx *sql.Tx, key string) (string, error) {
-	var requestHash string
-
-	err := tx.QueryRowContext(
-		ctx,
-		`SELECT request_hash FROM idempotency_keys WHERE idempotency_key = $1`,
-		key,
-	).Scan(&requestHash)
-
-	if err == sql.ErrNoRows {
-		return "", nil
-	}
-	return requestHash, err
 }

@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 
@@ -46,13 +45,7 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 		}
 
 		var req CreatePaymentRequest
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "failed to read request body")
-			return
-		}
-
-		if err := json.NewDecoder(strings.NewReader(string(body))).Decode(&req); err != nil {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
@@ -67,7 +60,7 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 			req.Amount,
 			req.Currency,
 			key,
-			utils.GenerateRequestHash(body),
+			utils.GenerateRequestHash(req.Amount, req.Currency),
 		)
 
 		if err == service.PaymentConflictError {

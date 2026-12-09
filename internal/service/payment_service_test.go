@@ -165,7 +165,7 @@ func TestCreatePayment_IdempotentConcurrency(t *testing.T) {
 				5000,
 				"INR",
 				key,
-				utils.GenerateRequestHash([]byte("amount=5000&currency=INR")),
+				utils.GenerateRequestHash(5000, "INR"),
 			)
 
 			if err != nil {
@@ -279,7 +279,7 @@ func TestCreatePayment_ConcurrentDifferentKeys(t *testing.T) {
 
 			<-start
 
-			payment, err := svc.CreatePayment(ctx, 5000, "INR", key, utils.GenerateRequestHash([]byte("amount=5000&currency=INR")))
+			payment, err := svc.CreatePayment(ctx, 5000, "INR", key, utils.GenerateRequestHash(5000, "INR"))
 			if err != nil {
 				errs <- fmt.Errorf("key %s: %w", key, err)
 				return
@@ -381,8 +381,8 @@ func TestCreatePayment_PayloadMismatch_WithoutCache(t *testing.T) {
 	key := fmt.Sprintf("%s-%d", t.Name(), time.Now().UnixNano())
 	defer cleanupByIdempotencyKey(t, db, key)
 
-	hashA := utils.GenerateRequestHash([]byte("amount=5000&currency=INR"))
-	hashB := utils.GenerateRequestHash([]byte("amount=9999&currency=USD"))
+	hashA := utils.GenerateRequestHash(5000, "INR")
+	hashB := utils.GenerateRequestHash(9999, "USD")
 
 	original, err := svc.CreatePayment(ctx, 5000, "INR", key, hashA)
 	if err != nil {
@@ -433,8 +433,8 @@ func TestCreatePayment_PayloadMismatch_WithCache(t *testing.T) {
 	key := fmt.Sprintf("%s-%d", t.Name(), time.Now().UnixNano())
 	defer cleanupByIdempotencyKey(t, db, key)
 
-	hashA := utils.GenerateRequestHash([]byte("amount=5000&currency=INR"))
-	hashB := utils.GenerateRequestHash([]byte("amount=9999&currency=USD"))
+	hashA := utils.GenerateRequestHash(5000, "INR")
+	hashB := utils.GenerateRequestHash(9999, "USD")
 
 	original, err := svc.CreatePayment(ctx, 5000, "INR", key, hashA)
 	if err != nil {
@@ -499,7 +499,7 @@ func TestCreatePayment_LegacyKeyWithoutHash_NoFalseConflict(t *testing.T) {
 	// Replaying this pre-migration key with a freshly computed hash, even for
 	// a different payload, must not be treated as a conflict: there is nothing
 	// recorded to compare against, so the original payment is returned as-is.
-	hash := utils.GenerateRequestHash([]byte("amount=1&currency=USD"))
+	hash := utils.GenerateRequestHash(1, "USD")
 
 	payment, err := svc.CreatePayment(ctx, 1, "USD", key, hash)
 	if err != nil {
@@ -524,8 +524,8 @@ func TestCreatePayment_ConcurrentMismatchedPayloads(t *testing.T) {
 
 	const perGroup = 10
 
-	hashA := utils.GenerateRequestHash([]byte("amount=5000&currency=INR"))
-	hashB := utils.GenerateRequestHash([]byte("amount=9999&currency=USD"))
+	hashA := utils.GenerateRequestHash(5000, "INR")
+	hashB := utils.GenerateRequestHash(9999, "USD")
 
 	type request struct {
 		amount   int64

@@ -85,13 +85,13 @@ func (s *PaymentService) CreatePayment(
 				return nil, txErr
 			}
 
-			hash, hashErr := s.idempotencyRepo.GetRequestHash(ctx, tx, idempotencyKey)
-			if hashErr != nil {
+			idemObj, idemErr := s.idempotencyRepo.GetPaymentDetails(ctx, tx, idempotencyKey)
+			if idemErr != nil {
 				_ = tx.Rollback()
-				return nil, hashErr
+				return nil, idemErr
 			}
 
-			if hash != "" && requestHash != hash {
+			if idemObj.RequestHash != "" && requestHash != idemObj.RequestHash {
 				_ = tx.Rollback()
 				return nil, PaymentConflictError
 			}
@@ -121,25 +121,19 @@ func (s *PaymentService) CreatePayment(
 	}
 	defer tx.Rollback()
 
-	existingPaymentID, err := s.idempotencyRepo.GetPaymentID(
-		ctx, tx, idempotencyKey,
-	)
+	idemObj, err := s.idempotencyRepo.GetPaymentDetails(ctx, tx, idempotencyKey)
+
 	if err != nil {
 		return nil, err
 	}
 
-	if existingPaymentID != "" {
+	if idemObj.PaymentId != "" {
 
-		hash, err := s.idempotencyRepo.GetRequestHash(ctx, tx, idempotencyKey)
-		if err != nil {
-			return nil, err
-		}
-
-		if hash != "" && requestHash != hash {
+		if idemObj.RequestHash != "" && requestHash != idemObj.RequestHash {
 			return nil, PaymentConflictError
 		}
 
-		payment, err := s.paymentRepo.GetByIDTx(ctx, tx, existingPaymentID)
+		payment, err := s.paymentRepo.GetByIDTx(ctx, tx, idemObj.PaymentId)
 		if err != nil {
 			return nil, err
 		}
@@ -189,29 +183,23 @@ func (s *PaymentService) CreatePayment(
 			}
 			defer tx2.Rollback()
 
-			hash, err := s.idempotencyRepo.GetRequestHash(ctx, tx2, idempotencyKey)
+			idemObj, err := s.idempotencyRepo.GetPaymentDetails(ctx, tx2, idempotencyKey)
 			if err != nil {
 				return nil, err
 			}
 
-			if hash != "" && requestHash != hash {
+			if idemObj.RequestHash != "" && requestHash != idemObj.RequestHash {
 				return nil, PaymentConflictError
 			}
 
-			paymentID, err := s.idempotencyRepo.GetPaymentID(
-				ctx, tx2, idempotencyKey,
-			)
-			if err != nil {
-				return nil, err
-			}
-			if paymentID == "" {
+			if idemObj.PaymentId == "" {
 				return nil, errors.New(
 					"idempotency key conflict but payment ID was not found",
 				)
 			}
 
 			existingPayment, err := s.paymentRepo.GetByIDTx(
-				ctx, tx2, paymentID,
+				ctx, tx2, idemObj.PaymentId,
 			)
 			if err != nil {
 				return nil, err
