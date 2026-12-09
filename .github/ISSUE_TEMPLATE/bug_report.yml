@@ -1,38 +1,68 @@
-name: Bug Report
-description: Report something that isn't working as expected.
-title: "[BUG] "
-labels: ["bug"]
+name: Bug report
+description: Report a reproducible defect in PayFlow
+title: "[Bug]: "
+labels:
+  - bug
 body:
-  - type: textarea
-    id: description
+  - type: markdown
     attributes:
-      label: Describe the bug
-      description: A clear description of the issue.
+      value: |
+        Thanks for helping improve PayFlow. Please report one issue per submission.
+        Include enough detail to reproduce the problem. Do not include credentials,
+        tokens, personal data, or production payment information.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Bug summary
+      description: What is going wrong?
+      placeholder: A concise description of the defect.
     validations:
       required: true
 
-  - type: textarea
-    id: reproduce
+  - type: dropdown
+    id: area
     attributes:
-      label: Steps to reproduce
-      placeholder: |
-        1. Start the API
-        2. Send a request
-        3. Observe the error
+      label: Affected area
+      description: Select the area closest to the problem.
+      options:
+        - Payment API and lifecycle
+        - Idempotency and concurrency
+        - PostgreSQL and transactions
+        - Transactional outbox
+        - Redpanda producer and event publishing
+        - Redpanda consumer and offset management
+        - Duplicate or out-of-order events
+        - Retry and dead-letter handling
+        - Ledger and reconciliation
+        - Redis and caching
+        - Kubernetes and deployment
+        - Metrics, logging and tracing
+        - Build, tests or CI
+        - Documentation
+        - Other
     validations:
       required: true
 
-  - type: textarea
-    id: expected
+  - type: dropdown
+    id: severity
     attributes:
-      label: Expected behaviour
+      label: Impact
+      description: How seriously does this affect the project?
+      options:
+        - Critical - data loss, incorrect financial state, or core flow unavailable
+        - High - major functionality is broken or recovery is unreliable
+        - Medium - functionality is impaired but a workaround exists
+        - Low - limited impact or minor defect
     validations:
       required: true
 
-  - type: textarea
-    id: actual
+  - type: input
+    id: version
     attributes:
-      label: Actual behaviour
+      label: Commit / version
+      description: Provide the Git commit SHA or version where this occurred.
+      placeholder: e.g. 3e54822
     validations:
       required: true
 
@@ -40,6 +70,26 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Go version, OS, Docker version, etc.
+      description: Include relevant OS, Go version, Docker/Kubernetes setup, and service versions.
+      placeholder: |
+        OS:
+        Go:
+        PostgreSQL:
+        Redpanda:
+        Redis:
+        Docker / Kubernetes:
     validations:
-      required: false
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Provide exact steps, commands, test names, or a minimal reproduction.
+      placeholder: |
+        1. Start the services...
+        2. Send or publish...
+        3. Inject the failure...
+        4. Observe...
+    validations:
+      required: true
