@@ -198,7 +198,7 @@ Run the Go test suite against the `payflow_test` database (requires `make infra-
 make test
 ```
 
-Plain `go test ./...` falls back to the development database unless `PAYFLOW_TEST_DSN` is set.
+Tests always use `payflow_test`, whether you run `make test`, `go test ./...` or your editor's test runner. Set `PAYFLOW_TEST_DSN` to point them at a different test database.
 
 ## Load testing
 

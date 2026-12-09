@@ -14,12 +14,16 @@ import (
 	"github.com/ravikirankb/payflow/internal/repository"
 )
 
+// defaultTestDSN points at the payflow_test database created by `make infra-up`.
+// Tests never fall back to the payflow development database.
+const defaultTestDSN = "postgres://postgres:postgres@localhost:5432/payflow_test?sslmode=disable"
+
 func setupTestService(t *testing.T) (*PaymentService, *sql.DB) {
 	t.Helper()
 
 	dsn := os.Getenv("PAYFLOW_TEST_DSN")
 	if dsn == "" {
-		dsn = "postgres://postgres:postgres@localhost:5432/payflow?sslmode=disable"
+		dsn = defaultTestDSN
 	}
 
 	db, err := sql.Open("pgx", dsn)

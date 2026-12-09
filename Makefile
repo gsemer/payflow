@@ -24,8 +24,10 @@ run:
 
 # Start the services and wait until healthy, then apply migrations and create topics.
 # The one-shot jobs use `run` because `up --wait` treats an exited container as a failure.
+# The init SQL runs here as well, because Postgres runs it by itself only on a new volume.
 infra-up:
 	$(COMPOSE) up -d --wait postgres redis redpanda
+	$(COMPOSE) exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d payflow -f /docker-entrypoint-initdb.d/01-create-test-database.sql
 	$(COMPOSE) run --rm migrate
 	$(COMPOSE) run --rm redpanda-init
 

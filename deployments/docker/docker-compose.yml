@@ -23,7 +23,8 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      # Runs once, when the data volume is first created.
+      # Postgres runs these only when the data volume is first created;
+      # `make infra-up` re-runs them so existing volumes are covered too.
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # Check over TCP: during first-time init Postgres listens only on its
