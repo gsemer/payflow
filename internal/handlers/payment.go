@@ -35,6 +35,26 @@ func (req CreatePaymentRequest) Validate() error {
 	return nil
 }
 
+type IdempotencyKey string
+
+func (k IdempotencyKey) Validate() error {
+	var validationErrors model.ValidationErrors
+
+	if len(k) == 0 {
+		validationErrors.Add("idempotency_key", "is required")
+	}
+
+	if len(k) > 255 {
+		validationErrors.Add("idempotency_key", "must not exceed 255 bytes")
+	}
+
+	if len(validationErrors.Errors) > 0 {
+		return validationErrors
+	}
+
+	return nil
+}
+
 func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
@@ -43,9 +63,9 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 			return
 		}
 
-		key := r.Header.Get("Idempotency-Key")
-		if key == "" {
-			writeError(w, http.StatusBadRequest, "missing Idempotency-Key header")
+		key := IdempotencyKey(r.Header.Get("Idempotency-Key"))
+		if err := key.Validate(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 
@@ -64,7 +84,7 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 			r.Context(),
 			req.Amount,
 			req.Currency,
-			key,
+			string(key),
 		)
 
 		if err != nil {
