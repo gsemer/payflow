@@ -63,7 +63,7 @@ The goal is to build a practical, understandable example of how these components
 ## Current capabilities
 
 - **Payment API:** Create payments through a Go HTTP API.
-- **Idempotency:** Idempotency-key handling to prevent duplicate payment creation, including concurrent requests.
+- **Idempotency:** Idempotency-key handling to prevent duplicate payment creation, including concurrent requests. See [docs/idempotency.md](docs/idempotency.md) for the full contract and known limits.
 - **Transactional outbox:** Persist events alongside payment data and publish them asynchronously.
 - **Event-driven processing:** Publish and consume payment events using Redpanda's Kafka-compatible interface.
 - **Consumer idempotency:** Track processed events and avoid duplicate ledger processing.
