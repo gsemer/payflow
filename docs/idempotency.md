@@ -29,7 +29,7 @@ Submitting the same key a second time returns the original payment. No new payme
 
 The response status is `201 Created`, identical to the first response. The response body contains the same payment object that was returned the first time.
 
-### Same key, different payload — conflict _(planned)_
+### Same key, different payload — conflict
 
 Submitting the same key with a different amount or currency is not currently detected. The API returns the original payment silently.
 
@@ -82,6 +82,7 @@ The lookup sequence on each request:
 | **Key length** | No length validation is enforced at the handler. A key longer than 255 characters reaches the `VARCHAR(255)` database column and returns `500 Internal Server Error` instead of `400 Bad Request`. |
 | **Replay status code** | Replays return `201 Created`, the same as the first response. There is no `200 OK` to distinguish a replay from a first creation. |
 | **No payload comparison** | Same key with a different payload silently returns the original payment (see [above](#same-key-different-payload--conflict-planned)). |
+| **Keys are global** | There is no per-client or per-tenant key scoping. A key collision between two different callers would cause one to receive the other's payment. Choose keys that are globally unique. |
 | **No expiry or cleanup** | Idempotency key records and outbox event rows are never deleted or expired. Database growth is unbounded over time. |
 | **Redis TTL** | Cache entries expire after 24 hours. After expiry, the next request falls back to PostgreSQL, which remains authoritative and returns the correct payment. |
 
