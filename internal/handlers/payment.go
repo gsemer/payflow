@@ -7,6 +7,7 @@ import (
 
 	"github.com/ravikirankb/payflow/internal/model"
 	"github.com/ravikirankb/payflow/internal/service"
+	"github.com/ravikirankb/payflow/internal/utils"
 )
 
 var supportedCurrencies = map[string]bool{
@@ -136,7 +137,13 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 			req.Amount,
 			req.Currency,
 			string(key),
+			utils.GenerateRequestHash(req.Amount, req.Currency),
 		)
+
+		if err == service.PaymentConflictError {
+			writeError(w, http.StatusConflict, "request hash mismatch for idempotency key")
+			return
+		}
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to create payment")

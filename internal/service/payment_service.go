@@ -17,6 +17,8 @@ import (
 	"github.com/ravikirankb/payflow/internal/repository"
 )
 
+var PaymentConflictError = errors.New("request hash mismatch for idempotency key")
+
 type PaymentService struct {
 	db              *sql.DB
 	paymentRepo     *repository.PaymentRepository
@@ -68,6 +70,7 @@ func (s *PaymentService) CreatePayment(
 	amount int64,
 	currency string,
 	idempotencyKey string,
+	requestHash string,
 ) (*model.Payment, error) {
 	// Redis is an optimization. PostgreSQL remains authoritative.
 	if s.paymentCache != nil {
@@ -80,6 +83,17 @@ func (s *PaymentService) CreatePayment(
 			tx, txErr := s.db.BeginTx(ctx, nil)
 			if txErr != nil {
 				return nil, txErr
+			}
+
+			idemObj, idemErr := s.idempotencyRepo.GetPaymentDetails(ctx, tx, idempotencyKey)
+			if idemErr != nil {
+				_ = tx.Rollback()
+				return nil, idemErr
+			}
+
+			if idemObj.RequestHash != "" && requestHash != idemObj.RequestHash {
+				_ = tx.Rollback()
+				return nil, PaymentConflictError
 			}
 
 			payment, getErr := s.paymentRepo.GetByIDTx(ctx, tx, paymentID)
@@ -107,15 +121,19 @@ func (s *PaymentService) CreatePayment(
 	}
 	defer tx.Rollback()
 
-	existingPaymentID, err := s.idempotencyRepo.GetPaymentID(
-		ctx, tx, idempotencyKey,
-	)
+	idemObj, err := s.idempotencyRepo.GetPaymentDetails(ctx, tx, idempotencyKey)
+
 	if err != nil {
 		return nil, err
 	}
 
-	if existingPaymentID != "" {
-		payment, err := s.paymentRepo.GetByIDTx(ctx, tx, existingPaymentID)
+	if idemObj.PaymentId != "" {
+
+		if idemObj.RequestHash != "" && requestHash != idemObj.RequestHash {
+			return nil, PaymentConflictError
+		}
+
+		payment, err := s.paymentRepo.GetByIDTx(ctx, tx, idemObj.PaymentId)
 		if err != nil {
 			return nil, err
 		}
@@ -152,7 +170,7 @@ func (s *PaymentService) CreatePayment(
 	}
 
 	if err := s.idempotencyRepo.Save(
-		ctx, tx, idempotencyKey, payment.ID,
+		ctx, tx, idempotencyKey, payment.ID, requestHash,
 	); err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -165,20 +183,23 @@ func (s *PaymentService) CreatePayment(
 			}
 			defer tx2.Rollback()
 
-			paymentID, err := s.idempotencyRepo.GetPaymentID(
-				ctx, tx2, idempotencyKey,
-			)
+			idemObj, err := s.idempotencyRepo.GetPaymentDetails(ctx, tx2, idempotencyKey)
 			if err != nil {
 				return nil, err
 			}
-			if paymentID == "" {
+
+			if idemObj.RequestHash != "" && requestHash != idemObj.RequestHash {
+				return nil, PaymentConflictError
+			}
+
+			if idemObj.PaymentId == "" {
 				return nil, errors.New(
 					"idempotency key conflict but payment ID was not found",
 				)
 			}
 
 			existingPayment, err := s.paymentRepo.GetByIDTx(
-				ctx, tx2, paymentID,
+				ctx, tx2, idemObj.PaymentId,
 			)
 			if err != nil {
 				return nil, err
