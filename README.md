@@ -190,6 +190,40 @@ Readiness check:
 curl http://localhost:8080/ready
 ```
 
+## API
+
+### Create a payment
+
+```
+POST /payments
+Content-Type: application/json
+Idempotency-Key: <client-generated key>
+
+{
+  "amount": 5000,
+  "currency": "INR"
+}
+```
+
+- `Idempotency-Key` header is required.
+- `amount` must be a positive integer (smallest currency unit, e.g. cents).
+- `currency` must be a 3-letter uppercase ISO 4217 code.
+
+**Idempotency contract:**
+
+- Same `Idempotency-Key` with the same request body → returns the original payment again (`201 Created`); no new payment is created.
+- Same `Idempotency-Key` with a different request body (different `amount` or `currency`) → `409 Conflict`. An idempotency key is bound to the exact payload it was first used with, so it should only be reused to safely retry that same request, not for a different one.
+- Idempotency keys created before this validation existed are exempt from the payload check and will keep returning their original payment regardless of the body sent.
+
+Responses:
+
+| Status | Meaning |
+|---|---|
+| `201 Created` | Payment created, or an identical request replayed with the same `Idempotency-Key`. |
+| `400 Bad Request` | Missing `Idempotency-Key` header, invalid JSON body, or invalid `amount`/`currency`. |
+| `409 Conflict` | `Idempotency-Key` reused with a different request body. |
+| `500 Internal Server Error` | Unexpected server-side failure. |
+
 ## Running tests
 
 Run the Go test suite against the `payflow_test` database (requires `make infra-up`):

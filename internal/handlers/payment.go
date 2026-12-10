@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ravikirankb/payflow/internal/service"
+	"github.com/ravikirankb/payflow/internal/utils"
 )
 
 type CreatePaymentRequest struct {
@@ -44,7 +45,6 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 		}
 
 		var req CreatePaymentRequest
-
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid request body")
 			return
@@ -60,7 +60,13 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 			req.Amount,
 			req.Currency,
 			key,
+			utils.GenerateRequestHash(req.Amount, req.Currency),
 		)
+
+		if err == service.PaymentConflictError {
+			writeError(w, http.StatusConflict, "request hash mismatch for idempotency key")
+			return
+		}
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to create payment")
