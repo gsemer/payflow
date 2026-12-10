@@ -196,10 +196,6 @@ func TestCreatePayment_IdempotentConcurrency(t *testing.T) {
 
 	t.Logf("Successful results: %d", len(ids))
 
-	for id := range results {
-		ids[id]++
-	}
-
 	if len(ids) != 1 {
 		t.Fatalf("expected exactly one payment ID, got %d: %v", len(ids), ids)
 	}
