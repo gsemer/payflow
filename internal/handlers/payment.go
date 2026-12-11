@@ -111,24 +111,24 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
 		if r.Method != http.MethodPost {
-			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+			respondError(w, r, ErrMethodNotAllowed)
 			return
 		}
 
 		key := IdempotencyKey(r.Header.Get("Idempotency-Key"))
 		if err := key.Validate(); err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
+			respondError(w, r, err)
 			return
 		}
 
 		var req CreatePaymentRequest
 		if err := DecodeJSON(w, r, &req); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid request body")
+			respondError(w, r, ErrInvalidBody)
 			return
 		}
 
 		if err := req.Validate(); err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
+			respondError(w, r, err)
 			return
 		}
 
@@ -141,12 +141,12 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 		)
 
 		if err == service.PaymentConflictError {
-			writeError(w, http.StatusConflict, "request hash mismatch for idempotency key")
+			respondError(w, r, err)
 			return
 		}
 
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to create payment")
+			respondError(w, r, err)
 			return
 		}
 
