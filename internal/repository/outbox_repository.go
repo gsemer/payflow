@@ -32,7 +32,7 @@ func (r *OutboxRepository) CreateTx(
 		event.Payload,
 	)
 
-	return err
+	return ClassifyError(err)
 }
 
 func (r *OutboxRepository) GetPending(ctx context.Context, limit int) ([]model.OutboxEvent, error) {
@@ -66,7 +66,11 @@ func (r *OutboxRepository) GetPending(ctx context.Context, limit int) ([]model.O
 		events = append(events, e)
 	}
 
-	return events, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, ClassifyError(err)
+	}
+
+	return events, nil
 }
 
 func (r *OutboxRepository) MarkPublished(ctx context.Context, id string) error {
@@ -76,5 +80,5 @@ func (r *OutboxRepository) MarkPublished(ctx context.Context, id string) error {
 		WHERE id = $1
 	`, id)
 
-	return err
+	return ClassifyError(err)
 }

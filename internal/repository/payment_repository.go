@@ -3,7 +3,13 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
+	"errors"
+	"fmt"
+	"io"
+	"net"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/ravikirankb/payflow/internal/model"
 )
 
@@ -17,6 +23,66 @@ func NewPaymentRepository(db *sql.DB) *PaymentRepository {
 
 func (r *PaymentRepository) Ping(ctx context.Context) error {
 	return r.db.PingContext(ctx)
+}
+
+var (
+	// resource errors
+	ErrNotFound      = errors.New("payment not found")
+	ErrAlreadyExists = errors.New("payment already exists")
+
+	// infrastructure errors
+	ErrDatabaseUnavailable = errors.New("database unavailable")
+	ErrDatabaseTimeout     = errors.New("database timeout")
+	ErrDatabaseError       = errors.New("database error")
+)
+
+func ClassifyError(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("%w: %w", ErrNotFound, err)
+	}
+
+	// Connection died or was already closed.
+	if errors.Is(err, driver.ErrBadConn) || errors.Is(err, sql.ErrConnDone) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return fmt.Errorf("%w: %w", ErrDatabaseUnavailable, err)
+	}
+
+	// PostgreSQL errors.
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		if pgErr.Code == "23505" {
+			return fmt.Errorf("%w: %w", ErrAlreadyExists, err)
+		}
+
+		return fmt.Errorf("%w: %w", ErrDatabaseError, err)
+	}
+
+	// Network errors.
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		if netErr.Timeout() {
+			return fmt.Errorf("%w: %w", ErrDatabaseTimeout, err)
+		}
+
+		return fmt.Errorf("%w: %w", ErrDatabaseUnavailable, err)
+	}
+
+	return err
+}
+
+func (r *PaymentRepository) BeginTx(ctx context.Context) (*sql.Tx, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, ClassifyError(err)
+	}
+	return tx, nil
 }
 
 func (r *PaymentRepository) CreateTx(ctx context.Context, tx *sql.Tx, p *model.Payment) error {
@@ -34,7 +100,7 @@ func (r *PaymentRepository) CreateTx(ctx context.Context, tx *sql.Tx, p *model.P
 		p.Status,
 	)
 
-	return err
+	return ClassifyError(err)
 }
 
 func (r *PaymentRepository) GetByIDTx(ctx context.Context, tx *sql.Tx, id string) (*model.Payment, error) {
@@ -55,7 +121,7 @@ func (r *PaymentRepository) GetByIDTx(ctx context.Context, tx *sql.Tx, id string
 	)
 
 	if err != nil {
-		return nil, err
+		return nil, ClassifyError(err)
 	}
 
 	return &p, nil
