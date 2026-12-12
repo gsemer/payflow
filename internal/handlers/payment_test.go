@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,16 +15,37 @@ import (
 	"github.com/ravikirankb/payflow/internal/repository"
 	"github.com/ravikirankb/payflow/internal/service"
 
+	"github.com/golang-migrate/migrate/v4"
+	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
+
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
-func TestCreatePayment_DatabaseDown_Returns503(t *testing.T) {
-	ctx := context.Background()
+const migrationsPath = "file://../../migrations"
 
-	// 1. Start a real Postgres.
+func runMigrations(t *testing.T, dsn string) {
+	t.Helper()
+
+	// golang-migrate's pgx v5 driver uses the pgx5:// scheme.
+	migrateURL := strings.Replace(dsn, "postgres://", "pgx5://", 1)
+
+	m, err := migrate.New(migrationsPath, migrateURL)
+	if err != nil {
+		t.Fatalf("migrate init: %v", err)
+	}
+	defer m.Close()
+
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		t.Fatalf("migrate up: %v", err)
+	}
+}
+
+func initPostgres(ctx context.Context, t *testing.T) (*postgres.PostgresContainer, *sql.DB) {
+	t.Helper()
 
 	// Run creates an instance of the Postgres container type.
 	container, err := postgres.Run(
@@ -55,17 +77,21 @@ func TestCreatePayment_DatabaseDown_Returns503(t *testing.T) {
 	// Cleanup registers a function to be called when the test and all its subtests complete.
 	t.Cleanup(func() { db.Close() })
 
-	// No idle connections.
-	db.SetMaxIdleConns(0)
-
-	// 2. Prove that the database is ready to accept traffic.
+	// Prove that the database is ready to accept traffic.
 
 	err = db.PingContext(ctx)
 	if err != nil {
 		t.Fatalf("ping failed: %v", err)
 	}
 
-	// 3. Initialize the stack using the actual constructors.
+	// Migrate to database.
+	runMigrations(t, dsn)
+
+	return container, db
+}
+
+func initHandler(t *testing.T, db *sql.DB) http.HandlerFunc {
+	t.Helper()
 
 	paymentRepo := repository.NewPaymentRepository(db)
 	idempotencyRepo := repository.NewIdempotencyRepository(db)
@@ -79,15 +105,31 @@ func TestCreatePayment_DatabaseDown_Returns503(t *testing.T) {
 	)
 
 	handler := CreatePayment(paymentService)
+	return handler
+}
 
-	// 4. Stop the container, same as `docker stop payflow-postgres`.
+func TestCreatePayment_DatabaseDown_Returns503(t *testing.T) {
+	ctx := context.Background()
+
+	// 1. Start a real Postgres.
+
+	container, db := initPostgres(ctx, t)
+
+	// No idle connections.
+	db.SetMaxIdleConns(0)
+
+	// 2. Initialize the stack using the actual constructors.
+
+	handler := initHandler(t, db)
+
+	// 3. Stop the container, same as `docker stop payflow-postgres`.
 
 	stopTimeout := 10 * time.Second
 	if err := container.Stop(ctx, &stopTimeout); err != nil {
 		t.Fatalf("stop postgres: %v", err)
 	}
 
-	// 5. Send a valid request.
+	// 4. Send a valid request.
 
 	payload := CreatePaymentRequest{
 		Amount:   1050,
@@ -111,7 +153,7 @@ func TestCreatePayment_DatabaseDown_Returns503(t *testing.T) {
 
 	handler.ServeHTTP(recorder, request)
 
-	// 6. Assert the error mapping.
+	// 5. Assert the error mapping.
 
 	// Expected vs actual status codes.
 	if recorder.Code != http.StatusServiceUnavailable {
