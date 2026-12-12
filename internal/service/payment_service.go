@@ -66,13 +66,18 @@ func (s *PaymentService) cachePaymentID(
 	}
 }
 
+type PaymentResult struct {
+	Payment  *model.Payment `json:"payment"`
+	Replayed bool
+}
+
 func (s *PaymentService) CreatePayment(
 	ctx context.Context,
 	amount int64,
 	currency string,
 	idempotencyKey string,
 	requestHash string,
-) (*model.Payment, error) {
+) (*PaymentResult, error) {
 	// Redis is an optimization. PostgreSQL remains authoritative.
 	if s.paymentCache != nil {
 		paymentID, err := s.paymentCache.GetPaymentID(
@@ -101,7 +106,7 @@ func (s *PaymentService) CreatePayment(
 			_ = tx.Rollback()
 
 			if getErr == nil {
-				return payment, nil
+				return &PaymentResult{payment, true}, nil
 			}
 
 			if !errors.Is(getErr, sql.ErrNoRows) {
@@ -140,7 +145,7 @@ func (s *PaymentService) CreatePayment(
 		}
 
 		s.cachePaymentID(ctx, idempotencyKey, payment.ID)
-		return payment, nil
+		return &PaymentResult{payment, true}, nil
 	}
 
 	payment := &model.Payment{
@@ -207,7 +212,7 @@ func (s *PaymentService) CreatePayment(
 			}
 
 			s.cachePaymentID(ctx, idempotencyKey, existingPayment.ID)
-			return existingPayment, nil
+			return &PaymentResult{existingPayment, true}, nil
 		}
 
 		return nil, err
@@ -220,5 +225,5 @@ func (s *PaymentService) CreatePayment(
 	metrics.PaymentsCreated.Inc()
 	s.cachePaymentID(ctx, idempotencyKey, payment.ID)
 
-	return payment, nil
+	return &PaymentResult{payment, false}, nil
 }
