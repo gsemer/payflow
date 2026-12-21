@@ -8,7 +8,7 @@ CREATE TABLE payment_status_history (
 
     CONSTRAINT check_payment_status_transition CHECK (
         (from_status IS NULL AND to_status = 'PENDING') OR 
-        (from_status = 'PENDING' AND to_status = 'PROCESSING') OR 
+        (from_status = 'PENDING' AND to_status IN ('PROCESSING', 'FAILED')) OR 
         (from_status = 'PROCESSING' AND to_status IN ('SUCCEEDED', 'FAILED'))
     )
 );
