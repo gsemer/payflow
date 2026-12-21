@@ -117,7 +117,7 @@ func (s *PaymentService) CreatePayment(
 		if err == nil && paymentID != "" {
 			tx, txErr := s.db.BeginTx(ctx, nil)
 			if txErr != nil {
-				return nil, txErr
+				return nil, fmt.Errorf("begin tx: %w", repository.ClassifyError(err))
 			}
 
 			idemObj, idemErr := s.idempotencyRepo.GetPaymentDetails(ctx, tx, idempotencyKey)
@@ -150,9 +150,9 @@ func (s *PaymentService) CreatePayment(
 		}
 	}
 
-	tx, err := s.paymentRepo.BeginTx(ctx)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("begin tx: %w", err)
+		return nil, fmt.Errorf("begin tx: %w", repository.ClassifyError(err))
 	}
 	defer tx.Rollback()
 
@@ -214,7 +214,7 @@ func (s *PaymentService) CreatePayment(
 
 			tx2, err := s.db.BeginTx(ctx, nil)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("begin tx: %w", repository.ClassifyError(err))
 			}
 			defer tx2.Rollback()
 

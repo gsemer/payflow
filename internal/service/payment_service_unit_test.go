@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/redis/go-redis/v9"
@@ -71,6 +72,8 @@ func (f *fakePaymentRepo) CreateTx(_ context.Context, _ *sql.Tx, p *model.Paymen
 	if f.createErr != nil {
 		return f.createErr
 	}
+
+	p.CreatedAt = time.Now().UTC()
 	f.created = append(f.created, p)
 	return nil
 }
@@ -184,8 +187,8 @@ func TestCreatePayment_Unit_CacheHitReturnsExistingPayment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got != existing {
-		t.Fatalf("got %+v, want %+v", got, existing)
+	if got.Payment != existing {
+		t.Fatalf("got %+v, want %+v", got.Payment, existing)
 	}
 	if n := e.log.count("payment.create"); n != 0 {
 		t.Fatalf("payment must not be created on cache hit, got %d creates", n)
@@ -207,8 +210,8 @@ func TestCreatePayment_Unit_CacheMissWithExistingKeyReturnsStoredPayment(t *test
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got != existing {
-		t.Fatalf("got %+v, want %+v", got, existing)
+	if got.Payment != existing {
+		t.Fatalf("got %+v, want %+v", got.Payment, existing)
 	}
 	if n := e.log.count("payment.create"); n != 0 {
 		t.Fatalf("payment must not be created, got %d creates", n)
@@ -260,7 +263,7 @@ func TestCreatePayment_Unit_RedisErrorFallsBackToDB(t *testing.T) {
 			if err != nil {
 				t.Fatalf("redis errors must be ignored, got %v", err)
 			}
-			if got == nil || got.Amount != 10 || got.Currency != "INR" {
+			if got == nil || got.Payment.Amount != 10 || got.Payment.Currency != "INR" {
 				t.Fatalf("unexpected payment: %+v", got)
 			}
 			if n := e.log.count("commit"); n != 1 {
@@ -283,8 +286,8 @@ func TestCreatePayment_Unit_UniqueViolationRecoversWinner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got != winner {
-		t.Fatalf("got %+v, want the winner %+v", got, winner)
+	if got.Payment != winner {
+		t.Fatalf("got %+v, want the winner %+v", got.Payment, winner)
 	}
 	if n := e.log.count("begin"); n != 2 {
 		t.Fatalf("expected a second transaction for recovery, got %d begins", n)
@@ -327,7 +330,7 @@ func TestCreatePayment_Unit_RepositoryErrorRollsBack(t *testing.T) {
 				t.Fatalf("got err %v, want %v", err, boom)
 			}
 			if got != nil {
-				t.Fatalf("expected nil payment, got %+v", got)
+				t.Fatalf("expected nil result, got %+v", got)
 			}
 			if n := e.log.count("commit"); n != 0 {
 				t.Fatalf("must not commit, got %d", n)
@@ -349,7 +352,7 @@ func TestCreatePayment_Unit_NewPaymentWritesAllRowsInOneTransaction(t *testing.T
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got.ID == "" || got.Amount != 250 || got.Currency != "EUR" || got.Status != "PENDING" {
+	if got.Payment.ID == "" || got.Payment.Amount != 250 || got.Payment.Currency != "EUR" || got.Payment.Status != "PENDING" {
 		t.Fatalf("unexpected payment: %+v", got)
 	}
 
@@ -357,9 +360,9 @@ func TestCreatePayment_Unit_NewPaymentWritesAllRowsInOneTransaction(t *testing.T
 		t.Fatalf("expected one payment, outbox event and idempotency key, got %d/%d/%d",
 			len(e.payment.created), len(e.outbox.events), len(e.idem.saved))
 	}
-	if e.payment.created[0].ID != got.ID || e.idem.saved[0] != got.ID {
+	if e.payment.created[0].ID != got.Payment.ID || e.idem.saved[0] != got.Payment.ID {
 		t.Fatalf("payment ID mismatch: created=%s saved=%s returned=%s",
-			e.payment.created[0].ID, e.idem.saved[0], got.ID)
+			e.payment.created[0].ID, e.idem.saved[0], got.Payment.ID)
 	}
 
 	if n := e.log.count("begin"); n != 1 {
@@ -374,14 +377,14 @@ func TestCreatePayment_Unit_NewPaymentWritesAllRowsInOneTransaction(t *testing.T
 	}
 
 	ev := e.outbox.events[0]
-	if ev.EventType != "PaymentCreated" || ev.AggregateID != got.ID || ev.ID == "" {
+	if ev.EventType != "PaymentCreated" || ev.AggregateID != got.Payment.ID || ev.ID == "" {
 		t.Fatalf("unexpected outbox event: %+v", ev)
 	}
 	var fromPayload model.Payment
 	if err := json.Unmarshal(ev.Payload, &fromPayload); err != nil {
 		t.Fatalf("outbox payload is not valid JSON: %v", err)
 	}
-	if !reflect.DeepEqual(&fromPayload, got) {
-		t.Fatalf("outbox payload %+v does not match payment %+v", fromPayload, *got)
+	if !reflect.DeepEqual(&fromPayload, got.Payment) {
+		t.Fatalf("outbox payload %+v does not match payment %+v", fromPayload, *got.Payment)
 	}
 }
