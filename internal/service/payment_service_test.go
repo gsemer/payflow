@@ -177,7 +177,7 @@ func TestCreatePayment_IdempotentConcurrency(t *testing.T) {
 				return
 			}
 
-			results <- payment.ID
+			results <- payment.Payment.ID
 		}()
 	}
 
@@ -287,7 +287,7 @@ func TestCreatePayment_ConcurrentDifferentKeys(t *testing.T) {
 
 			results <- result{
 				key:       key,
-				paymentID: payment.ID,
+				paymentID: payment.Payment.ID,
 			}
 		}(key)
 	}
@@ -394,8 +394,8 @@ func TestCreatePayment_PayloadMismatch_WithoutCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("replay with matching payload failed: %v", err)
 	}
-	if replay.ID != original.ID {
-		t.Fatalf("expected replay to return original payment %s, got %s", original.ID, replay.ID)
+	if replay.Payment.ID != original.Payment.ID {
+		t.Fatalf("expected replay to return original payment %s, got %s", original.Payment.ID, replay.Payment.ID)
 	}
 
 	// Same key, different payload: must be rejected, not silently accepted.
@@ -406,7 +406,7 @@ func TestCreatePayment_PayloadMismatch_WithoutCache(t *testing.T) {
 
 	var paymentCount int
 	if err := db.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM payments WHERE id = $1", original.ID,
+		"SELECT COUNT(*) FROM payments WHERE id = $1", original.Payment.ID,
 	).Scan(&paymentCount); err != nil {
 		t.Fatalf("failed to count payments: %v", err)
 	}
@@ -447,8 +447,8 @@ func TestCreatePayment_PayloadMismatch_WithCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cached replay with matching payload failed: %v", err)
 	}
-	if replay.ID != original.ID {
-		t.Fatalf("expected cached replay to return original payment %s, got %s", original.ID, replay.ID)
+	if replay.Payment.ID != original.Payment.ID {
+		t.Fatalf("expected cached replay to return original payment %s, got %s", original.Payment.ID, replay.Payment.ID)
 	}
 
 	// Cache is warm; a mismatched payload must be rejected on the cache-hit path too.
@@ -506,11 +506,11 @@ func TestCreatePayment_LegacyKeyWithoutHash_NoFalseConflict(t *testing.T) {
 		t.Fatalf("expected legacy key replay to succeed, got error: %v", err)
 	}
 
-	if payment.ID != paymentID {
-		t.Fatalf("expected legacy payment %s, got %s", paymentID, payment.ID)
+	if payment.Payment.ID != paymentID {
+		t.Fatalf("expected legacy payment %s, got %s", paymentID, payment.Payment.ID)
 	}
-	if payment.Amount != 4200 || payment.Currency != "GBP" {
-		t.Fatalf("expected original legacy payload (4200 GBP), got %d %s", payment.Amount, payment.Currency)
+	if payment.Payment.Amount != 4200 || payment.Payment.Currency != "GBP" {
+		t.Fatalf("expected original legacy payload (4200 GBP), got %d %s", payment.Payment.Amount, payment.Payment.Currency)
 	}
 }
 
@@ -558,7 +558,7 @@ func TestCreatePayment_ConcurrentMismatchedPayloads(t *testing.T) {
 				errs <- err
 				return
 			}
-			results <- payment.ID
+			results <- payment.Payment.ID
 		}(req)
 	}
 
