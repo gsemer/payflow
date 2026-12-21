@@ -92,7 +92,7 @@ The lookup sequence on each request:
 **First request — creates the payment:**
 
 ```bash
-curl -X POST http://localhost:8080/payments \
+curl -X POST http://localhost:8080/v1/payments \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-acme-7291" \
   -d '{"amount": 5000, "currency": "INR"}'
@@ -113,7 +113,7 @@ Response `201 Created`:
 **Retry with the same key — returns the same payment, no duplicate created:**
 
 ```bash
-curl -X POST http://localhost:8080/payments \
+curl -X POST http://localhost:8080/v1/payments \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-acme-7291" \
   -d '{"amount": 5000, "currency": "INR"}'
@@ -124,7 +124,7 @@ Response `201 Created` — identical payment object, same ID.
 **Same key, different payload — returns a conflict:**
 
 ```bash
-curl -X POST http://localhost:8080/payments \
+curl -X POST http://localhost:8080/v1/payments \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-acme-7291" \
   -d '{"amount": 9999, "currency": "USD"}'

@@ -219,14 +219,21 @@ Responses:
 
 | Status | Meaning |
 |---|---|
-| `201 Created` | Payment created, or an identical request replayed with the same `Idempotency-Key`. |
-| `400 Bad Request` | Missing `Idempotency-Key` header, invalid JSON body, or invalid `amount`/`currency`. |
+| `200 OK` | Identical request replayed with the same `Idempotency-Key`; returns the stored payment with `Idempotency-Replayed: true`. |
+| `201 Created` | Payment created; `Idempotency-Replayed: false`. |
+| `400 Bad Request` | Missing `Idempotency-Key` header, invalid JSON body (`invalid_request_body`), or invalid fields (`validation_failed`, listed in `details`). |
+| `405 Method Not Allowed` | Method other than `POST`; the response includes `Allow: POST`. |
 | `409 Conflict` | `Idempotency-Key` reused with a different request body. |
-| `500 Internal Server Error` | Unexpected server-side failure. |
+| `413 Content Too Large` | Request body exceeds the size limit. |
+| `422 Unprocessable Entity` | Request breaks a data rule enforced by the database (`constraint_violation`, rule in `details`). |
+| `499` | The request was canceled by the client. |
+| `500 Internal Server Error` | Unexpected server-side failure (`internal_error`). |
+| `503 Service Unavailable` | Database unavailable or timed out (`service_unavailable`); retry after the `Retry-After` seconds. |
+| `504 Gateway Timeout` | The request deadline was exceeded. |
 
 ## Running tests
 
-Run the Go test suite against the `payflow_test` database (requires `make infra-up`):
+Run the Go test suite against the `payflow_test` database (requires `make infra-up`). Without it, the unit tests still run and the database tests are skipped:
 
 ```bash
 make test

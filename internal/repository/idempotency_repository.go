@@ -28,7 +28,7 @@ func (r *IdempotencyRepository) GetPaymentDetails(ctx context.Context, tx *sql.T
 		return &model.IdempotencyKeys{}, nil
 	}
 
-	return &obj, err
+	return &obj, ClassifyError(err)
 }
 
 func (r *IdempotencyRepository) Save(ctx context.Context, tx *sql.Tx, key, paymentID, requestHash string) error {
@@ -41,5 +41,5 @@ func (r *IdempotencyRepository) Save(ctx context.Context, tx *sql.Tx, key, payme
 		requestHash,
 	)
 
-	return err
+	return ClassifyError(err)
 }

@@ -76,9 +76,12 @@ func main() {
 		),
 	)
 
+	createPaymentHandler := handlers.CreatePayment(paymentService)
+
 	mux.Handle("/health", healthHandler)
 	mux.HandleFunc("/ready", handlers.Ready(paymentRepo))
-	mux.HandleFunc("/payments", handlers.CreatePayment(paymentService))
+	mux.HandleFunc("/v1/payments", createPaymentHandler)
+	mux.HandleFunc("/payments", createPaymentHandler)
 	mux.Handle("/metrics", promhttp.Handler())
 
 	srv := server.New(cfg.Port, mux)

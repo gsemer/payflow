@@ -23,7 +23,7 @@ import (
 // Tests never fall back to the payflow development database.
 const defaultTestDSN = "postgres://postgres:postgres@localhost:5432/payflow_test?sslmode=disable"
 
-func setupTestService(t *testing.T) (*PaymentService, *sql.DB) {
+func setupIntegrationTestService(t *testing.T) (*PaymentService, *sql.DB) {
 	t.Helper()
 
 	_ = godotenv.Load()
@@ -45,7 +45,7 @@ func setupTestService(t *testing.T) (*PaymentService, *sql.DB) {
 
 	if err := db.Ping(); err != nil {
 		db.Close()
-		t.Fatalf("failed to ping db: %v", err)
+		t.Fatalf("postgres unavailable: %v", err)
 	}
 
 	paymentRepo := repository.NewPaymentRepository(db)
@@ -62,10 +62,10 @@ func setupTestService(t *testing.T) (*PaymentService, *sql.DB) {
 	return svc, db
 }
 
-func setupTestServiceWithCache(t *testing.T) (*PaymentService, *sql.DB) {
+func setupIntegrationTestServiceWithCache(t *testing.T) (*PaymentService, *sql.DB) {
 	t.Helper()
 
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 
 	redisAddr := os.Getenv("PAYFLOW_TEST_REDIS_ADDR")
 	if redisAddr == "" {
@@ -142,7 +142,7 @@ func cleanupByIdempotencyKey(t *testing.T, db *sql.DB, keyPattern string) {
 }
 
 func TestCreatePayment_IdempotentConcurrency(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestServiceWithCache(t)
 	defer db.Close()
 
 	runIdempotentConcurrency(t, svc, db)
@@ -203,7 +203,7 @@ func runIdempotentConcurrency(t *testing.T, svc *PaymentService, db *sql.DB) {
 				return
 			}
 
-			results <- payment.ID
+			results <- payment.Payment.ID
 		}()
 	}
 
@@ -276,7 +276,7 @@ func runIdempotentConcurrency(t *testing.T, svc *PaymentService, db *sql.DB) {
 }
 
 func TestCreatePayment_ConcurrentDifferentKeys(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -315,7 +315,7 @@ func TestCreatePayment_ConcurrentDifferentKeys(t *testing.T) {
 
 			results <- result{
 				key:       key,
-				paymentID: payment.ID,
+				paymentID: payment.Payment.ID,
 			}
 		}(key)
 	}
@@ -402,7 +402,7 @@ func TestCreatePayment_ConcurrentDifferentKeys(t *testing.T) {
 }
 
 func TestCreatePayment_PayloadMismatch_WithoutCache(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -422,8 +422,8 @@ func TestCreatePayment_PayloadMismatch_WithoutCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("replay with matching payload failed: %v", err)
 	}
-	if replay.ID != original.ID {
-		t.Fatalf("expected replay to return original payment %s, got %s", original.ID, replay.ID)
+	if replay.Payment.ID != original.Payment.ID {
+		t.Fatalf("expected replay to return original payment %s, got %s", original.Payment.ID, replay.Payment.ID)
 	}
 
 	// Same key, different payload: must be rejected, not silently accepted.
@@ -434,7 +434,7 @@ func TestCreatePayment_PayloadMismatch_WithoutCache(t *testing.T) {
 
 	var paymentCount int
 	if err := db.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM payments WHERE id = $1", original.ID,
+		"SELECT COUNT(*) FROM payments WHERE id = $1", original.Payment.ID,
 	).Scan(&paymentCount); err != nil {
 		t.Fatalf("failed to count payments: %v", err)
 	}
@@ -454,7 +454,7 @@ func TestCreatePayment_PayloadMismatch_WithoutCache(t *testing.T) {
 }
 
 func TestCreatePayment_PayloadMismatch_WithCache(t *testing.T) {
-	svc, db := setupTestServiceWithCache(t)
+	svc, db := setupIntegrationTestServiceWithCache(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -475,8 +475,8 @@ func TestCreatePayment_PayloadMismatch_WithCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cached replay with matching payload failed: %v", err)
 	}
-	if replay.ID != original.ID {
-		t.Fatalf("expected cached replay to return original payment %s, got %s", original.ID, replay.ID)
+	if replay.Payment.ID != original.Payment.ID {
+		t.Fatalf("expected cached replay to return original payment %s, got %s", original.Payment.ID, replay.Payment.ID)
 	}
 
 	// Cache is warm; a mismatched payload must be rejected on the cache-hit path too.
@@ -487,7 +487,7 @@ func TestCreatePayment_PayloadMismatch_WithCache(t *testing.T) {
 }
 
 func TestCreatePayment_LegacyKeyWithoutHash_NoFalseConflict(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -534,16 +534,16 @@ func TestCreatePayment_LegacyKeyWithoutHash_NoFalseConflict(t *testing.T) {
 		t.Fatalf("expected legacy key replay to succeed, got error: %v", err)
 	}
 
-	if payment.ID != paymentID {
-		t.Fatalf("expected legacy payment %s, got %s", paymentID, payment.ID)
+	if payment.Payment.ID != paymentID {
+		t.Fatalf("expected legacy payment %s, got %s", paymentID, payment.Payment.ID)
 	}
-	if payment.Amount != 4200 || payment.Currency != "GBP" {
-		t.Fatalf("expected original legacy payload (4200 GBP), got %d %s", payment.Amount, payment.Currency)
+	if payment.Payment.Amount != 4200 || payment.Payment.Currency != "GBP" {
+		t.Fatalf("expected original legacy payload (4200 GBP), got %d %s", payment.Payment.Amount, payment.Payment.Currency)
 	}
 }
 
 func TestCreatePayment_ConcurrentMismatchedPayloads(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -586,7 +586,7 @@ func TestCreatePayment_ConcurrentMismatchedPayloads(t *testing.T) {
 				errs <- err
 				return
 			}
-			results <- payment.ID
+			results <- payment.Payment.ID
 		}(req)
 	}
 
