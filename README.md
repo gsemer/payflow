@@ -233,7 +233,7 @@ Responses:
 
 ## Running tests
 
-Run the Go test suite against the `payflow_test` database (requires `make infra-up`):
+Run the Go test suite against the `payflow_test` database (requires `make infra-up`). Without it, the unit tests still run and the database tests are skipped:
 
 ```bash
 make test
