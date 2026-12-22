@@ -149,7 +149,7 @@ func TestCreatePayment_IdempotentConcurrency(t *testing.T) {
 }
 
 func TestCreatePayment_IdempotentConcurrency_WithCache(t *testing.T) {
-	svc, db := setupTestServiceWithCache(t)
+	svc, db := setupIntegrationTestServiceWithCache(t)
 	defer db.Close()
 
 	runIdempotentConcurrency(t, svc, db)
@@ -158,7 +158,7 @@ func TestCreatePayment_IdempotentConcurrency_WithCache(t *testing.T) {
 // Every Redis call fails (nothing listens on port 1), so CreatePayment must
 // fall back to PostgreSQL and still create exactly one payment.
 func TestCreatePayment_IdempotentConcurrency_RedisUnreachable(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	unreachable := cache.NewPaymentCache("127.0.0.1:1")

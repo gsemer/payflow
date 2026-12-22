@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -23,7 +24,7 @@ import (
 // loser is blocked, the winner commits: the loser gets 23505 and must return
 // the winner's payment, which it can only obtain through the recovery branch.
 func TestCreatePayment_RaceLoserReturnsWinner(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -89,7 +90,7 @@ func TestCreatePayment_RaceLoserReturnsWinner(t *testing.T) {
 
 	go func() {
 		p, err := svc.CreatePayment(ctx, amount, currency, key, hash)
-		done <- result{p, err}
+		done <- result{p.Payment, err}
 	}()
 
 	// Wait until the loser's idempotency_keys insert is blocked by the winner.
@@ -155,6 +156,172 @@ func TestCreatePayment_RaceLoserReturnsWinner(t *testing.T) {
 	}
 	if payments != 1 || outbox != 1 {
 		t.Fatalf("expected loser writes rolled back (1 payment, 1 outbox row), got %d payments, %d outbox rows", payments, outbox)
+	}
+}
+
+func TestCreatePayment_RaceLoserWithDifferentPayload_ReturnsConflict(t *testing.T) {
+	svc, db := setupIntegrationTestService(t)
+	defer db.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	key := fmt.Sprintf("%s-%d", t.Name(), time.Now().UnixNano())
+	defer cleanupByIdempotencyKey(t, db, key)
+
+	// A unique amount lets us count rows the loser might have left behind.
+	amount := time.Now().UnixNano()
+	const currency = "INR"
+	hash := utils.GenerateRequestHash(amount, currency)
+
+	winner := &model.Payment{ID: uuid.NewString(), Amount: amount, Currency: currency, Status: "PENDING"}
+
+	winnerTx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("failed to begin winner transaction: %v", err)
+	}
+	defer winnerTx.Rollback()
+	// On early failure, cancel the loser before the winner rolls back, so it cannot commit after cleanup.
+	defer cancel()
+
+	var winnerPID int
+	if err := winnerTx.QueryRowContext(ctx, `SELECT pg_backend_pid()`).Scan(&winnerPID); err != nil {
+		t.Fatalf("failed to read winner backend pid: %v", err)
+	}
+
+	// Same writes CreatePayment does, so the final row counts are exactly one per key.
+	// Like PaymentRepository.CreateTx, read created_at back before building the outbox payload.
+	if err := winnerTx.QueryRowContext(ctx,
+		`INSERT INTO payments (id, amount, currency, status) VALUES ($1, $2, $3, $4) RETURNING created_at`,
+		winner.ID, winner.Amount, winner.Currency, winner.Status,
+	).Scan(&winner.CreatedAt); err != nil {
+		t.Fatalf("winner payment insert failed: %v", err)
+	}
+
+	payload, err := json.Marshal(winner)
+	if err != nil {
+		t.Fatalf("failed to marshal winner payload: %v", err)
+	}
+
+	winnerWrites := []struct {
+		query string
+		args  []any
+	}{
+		{`INSERT INTO outbox_events (id, event_type, aggregate_id, payload) VALUES ($1, $2, $3, $4)`,
+			[]any{uuid.NewString(), "PaymentCreated", winner.ID, payload}},
+		{`INSERT INTO idempotency_keys (idempotency_key, payment_id, request_hash) VALUES ($1, $2, $3)`,
+			[]any{key, winner.ID, hash}},
+	}
+	for _, w := range winnerWrites {
+		if _, err := winnerTx.ExecContext(ctx, w.query, w.args...); err != nil {
+			t.Fatalf("winner write failed (%s): %v", w.query, err)
+		}
+	}
+
+	type result struct {
+		payment *model.Payment
+		err     error
+	}
+	done := make(chan result, 1)
+	loserAmount := amount + 2500
+	loserHash := utils.GenerateRequestHash(loserAmount, currency)
+
+	go func() {
+		p, err := svc.CreatePayment(ctx, loserAmount, currency, key, loserHash)
+
+		var payment *model.Payment
+		if p != nil {
+			payment = p.Payment
+		}
+
+		done <- result{payment: payment, err: err}
+	}()
+
+	// Wait until the loser's idempotency_keys insert is blocked by the winner.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var blocked bool
+		if err := db.QueryRowContext(ctx,
+			`SELECT EXISTS (
+				SELECT 1 FROM pg_stat_activity
+				WHERE $1::int = ANY(pg_blocking_pids(pid))
+				  AND query LIKE 'INSERT INTO idempotency_keys%'
+			)`, winnerPID,
+		).Scan(&blocked); err != nil {
+			t.Fatalf("failed to check lock state: %v", err)
+		}
+		if blocked {
+			break
+		}
+
+		select {
+		case r := <-done:
+			t.Fatalf("CreatePayment returned before the winner committed: payment=%+v err=%v", r.payment, r.err)
+		default:
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("CreatePayment never blocked on the winner's idempotency key")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if err := winnerTx.Commit(); err != nil {
+		t.Fatalf("failed to commit winner transaction: %v", err)
+	}
+
+	var r result
+	select {
+	case r = <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("CreatePayment did not return after the winner committed")
+	}
+
+	if !errors.Is(r.err, PaymentConflictError) {
+		t.Fatalf("expected PaymentConflictError, got: %v", r.err)
+	}
+
+	if r.payment != nil {
+		t.Fatalf("expected no payment result for conflicting payload, got: %+v", r.payment)
+	}
+
+	assertSinglePaymentForKey(t, ctx, db, key, winner.ID)
+
+	// The loser's own payment and outbox rows must have been rolled back.
+	var payments, outbox int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM payments WHERE amount = $1`, amount,
+	).Scan(&payments); err != nil {
+		t.Fatalf("failed to count payments by amount: %v", err)
+	}
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM outbox_events WHERE (payload->>'Amount')::bigint = $1`, amount,
+	).Scan(&outbox); err != nil {
+		t.Fatalf("failed to count outbox events by amount: %v", err)
+	}
+	if payments != 1 || outbox != 1 {
+		t.Fatalf("expected loser writes rolled back (1 payment, 1 outbox row), got %d payments, %d outbox rows", payments, outbox)
+	}
+
+	var loserPayments, loserOutbox int
+
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM payments WHERE amount = $1`,
+		loserAmount,
+	).Scan(&loserPayments); err != nil {
+		t.Fatalf("failed to count loser payments: %v", err)
+	}
+
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM outbox_events WHERE (payload->>'Amount')::bigint = $1`,
+		loserAmount,
+	).Scan(&loserOutbox); err != nil {
+		t.Fatalf("failed to count loser outbox events: %v", err)
+	}
+
+	if loserPayments != 0 || loserOutbox != 0 {
+		t.Fatalf("expected no loser records, got %d payments and %d outbox events",
+			loserPayments, loserOutbox)
 	}
 }
 
