@@ -23,7 +23,7 @@ import (
 // Tests never fall back to the payflow development database.
 const defaultTestDSN = "postgres://postgres:postgres@localhost:5432/payflow_test?sslmode=disable"
 
-func setupTestService(t *testing.T) (*PaymentService, *sql.DB) {
+func setupIntegrationTestService(t *testing.T) (*PaymentService, *sql.DB) {
 	t.Helper()
 
 	_ = godotenv.Load()
@@ -45,7 +45,7 @@ func setupTestService(t *testing.T) (*PaymentService, *sql.DB) {
 
 	if err := db.Ping(); err != nil {
 		db.Close()
-		t.Fatalf("failed to ping db: %v", err)
+		t.Fatalf("postgres unavailable: %v", err)
 	}
 
 	paymentRepo := repository.NewPaymentRepository(db)
@@ -62,10 +62,10 @@ func setupTestService(t *testing.T) (*PaymentService, *sql.DB) {
 	return svc, db
 }
 
-func setupTestServiceWithCache(t *testing.T) (*PaymentService, *sql.DB) {
+func setupIntegrationTestServiceWithCache(t *testing.T) (*PaymentService, *sql.DB) {
 	t.Helper()
 
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 
 	redisAddr := os.Getenv("PAYFLOW_TEST_REDIS_ADDR")
 	if redisAddr == "" {
@@ -142,9 +142,35 @@ func cleanupByIdempotencyKey(t *testing.T, db *sql.DB, keyPattern string) {
 }
 
 func TestCreatePayment_IdempotentConcurrency(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestServiceWithCache(t)
 	defer db.Close()
 
+	runIdempotentConcurrency(t, svc, db)
+}
+
+func TestCreatePayment_IdempotentConcurrency_WithCache(t *testing.T) {
+	svc, db := setupIntegrationTestServiceWithCache(t)
+	defer db.Close()
+
+	runIdempotentConcurrency(t, svc, db)
+}
+
+// Every Redis call fails (nothing listens on port 1), so CreatePayment must
+// fall back to PostgreSQL and still create exactly one payment.
+func TestCreatePayment_IdempotentConcurrency_RedisUnreachable(t *testing.T) {
+	svc, db := setupIntegrationTestService(t)
+	defer db.Close()
+
+	unreachable := cache.NewPaymentCache("127.0.0.1:1")
+	t.Cleanup(func() { _ = unreachable.Close() })
+	svc.SetPaymentCache(unreachable)
+
+	runIdempotentConcurrency(t, svc, db)
+}
+
+// runIdempotentConcurrency sends 100 concurrent requests with the same
+// idempotency key and asserts they all return one payment.
+func runIdempotentConcurrency(t *testing.T, svc *PaymentService, db *sql.DB) {
 	ctx := context.Background()
 
 	const workers = 100
@@ -245,10 +271,12 @@ func TestCreatePayment_IdempotentConcurrency(t *testing.T) {
 	if outboxCount != 1 {
 		t.Fatalf("expected 1 outbox event for this payment, got %d", outboxCount)
 	}
+
+	assertSinglePaymentForKey(t, ctx, db, key, paymentID)
 }
 
 func TestCreatePayment_ConcurrentDifferentKeys(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -374,7 +402,7 @@ func TestCreatePayment_ConcurrentDifferentKeys(t *testing.T) {
 }
 
 func TestCreatePayment_PayloadMismatch_WithoutCache(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -426,7 +454,7 @@ func TestCreatePayment_PayloadMismatch_WithoutCache(t *testing.T) {
 }
 
 func TestCreatePayment_PayloadMismatch_WithCache(t *testing.T) {
-	svc, db := setupTestServiceWithCache(t)
+	svc, db := setupIntegrationTestServiceWithCache(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -459,7 +487,7 @@ func TestCreatePayment_PayloadMismatch_WithCache(t *testing.T) {
 }
 
 func TestCreatePayment_LegacyKeyWithoutHash_NoFalseConflict(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -515,7 +543,7 @@ func TestCreatePayment_LegacyKeyWithoutHash_NoFalseConflict(t *testing.T) {
 }
 
 func TestCreatePayment_ConcurrentMismatchedPayloads(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()

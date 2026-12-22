@@ -55,6 +55,11 @@ func ClassifyError(err error) error {
 		return fmt.Errorf("%w: %w", ErrDatabaseUnavailable, err)
 	}
 
+	var connectErr *pgconn.ConnectError
+	if errors.As(err, &connectErr) {
+		return fmt.Errorf("%w: %w", ErrDatabaseUnavailable, err)
+	}
+
 	// PostgreSQL errors.
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
