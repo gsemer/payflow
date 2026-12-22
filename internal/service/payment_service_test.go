@@ -145,6 +145,32 @@ func TestCreatePayment_IdempotentConcurrency(t *testing.T) {
 	svc, db := setupIntegrationTestServiceWithCache(t)
 	defer db.Close()
 
+	runIdempotentConcurrency(t, svc, db)
+}
+
+func TestCreatePayment_IdempotentConcurrency_WithCache(t *testing.T) {
+	svc, db := setupIntegrationTestServiceWithCache(t)
+	defer db.Close()
+
+	runIdempotentConcurrency(t, svc, db)
+}
+
+// Every Redis call fails (nothing listens on port 1), so CreatePayment must
+// fall back to PostgreSQL and still create exactly one payment.
+func TestCreatePayment_IdempotentConcurrency_RedisUnreachable(t *testing.T) {
+	svc, db := setupIntegrationTestService(t)
+	defer db.Close()
+
+	unreachable := cache.NewPaymentCache("127.0.0.1:1")
+	t.Cleanup(func() { _ = unreachable.Close() })
+	svc.SetPaymentCache(unreachable)
+
+	runIdempotentConcurrency(t, svc, db)
+}
+
+// runIdempotentConcurrency sends 100 concurrent requests with the same
+// idempotency key and asserts they all return one payment.
+func runIdempotentConcurrency(t *testing.T, svc *PaymentService, db *sql.DB) {
 	ctx := context.Background()
 
 	const workers = 100
@@ -245,6 +271,8 @@ func TestCreatePayment_IdempotentConcurrency(t *testing.T) {
 	if outboxCount != 1 {
 		t.Fatalf("expected 1 outbox event for this payment, got %d", outboxCount)
 	}
+
+	assertSinglePaymentForKey(t, ctx, db, key, paymentID)
 }
 
 func TestCreatePayment_ConcurrentDifferentKeys(t *testing.T) {
